@@ -6,3 +6,6 @@ Both launcher and local portal expose Send / Receive. Launcher passes direction 
 
 ## Home visual refinement
 Android uses compact header, green dark palette, two tinted action surfaces, outline navigation and nearby device rows. Technical controls moved to Settings (visibility, addresses, background receive and manual IP). PWA light Home follows the device reference with two centered action tiles, SVG icons and a connection card. Quick connect defaults to sending; choosing Receive first preserves receive mode. Native protocol unchanged. Device screenshots still required for visual comparison.
+
+## Web/APK visual parity
+Both browser surfaces now use the exact current Android dark and light color tokens, the same header artwork, action tiles and bottom navigation geometry. PWA shows actual connection guidance (not fake automatic discovery). Local portal includes Home, session-only history (confirmed uploads and downloads initiated, not claimed completed), settings, image previews for selected files and live connection status. The HTTPS launcher cannot read the Android HTTP origin history or native history; no synchronization is claimed. Native protocol unchanged. Cache v5. Visual testing on iPhone still required.

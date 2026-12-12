@@ -5,8 +5,8 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#101722",
-  "theme_color": "#101722",
+  "background_color": "#0C201A",
+  "theme_color": "#0C201A",
   "description": "Condivisione locale con MDO Share Android",
   "lang": "it",
   "icons": [

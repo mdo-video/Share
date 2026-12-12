@@ -33,6 +33,8 @@ jobs:
           cp /tmp/share-qr/node_modules/jsqr/LICENSE webapp/jsQR-LICENSE.txt
           node --check webapp/app.js
           node --check webapp/sw.js
+          python -c "from pathlib import Path; s=Path('source/android/app/src/main/assets/web_share.html').read_text(); Path('/tmp/share-portal.js').write_text(s.split('<script>')[1].split('</script>')[0])"
+          node --check /tmp/share-portal.js
           python -m json.tool webapp/manifest.webmanifest >/dev/null
           rm webapp/make_icons.py
       - uses: actions/upload-pages-artifact@v3

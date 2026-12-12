@@ -50,8 +50,14 @@ async function scan(){
     raf=requestAnimationFrame(frame);
   }catch{stop();$('entry').hidden=false;message('Fotocamera non disponibile. Consenti il permesso o incolla il link.')}
 }
+function showPage(page){
+ stop();$('entry').hidden=true;$('connect').hidden=true;$('privacy').hidden=true;
+ $('home').hidden=page!=='Home';$('historyPage').hidden=page!=='History';$('settingsPage').hidden=page!=='Settings';
+ for(const key of ['Home','History','Settings']){if(key===page)$('nav'+key).setAttribute('aria-current','page');else $('nav'+key).removeAttribute('aria-current')}
+ message('');window.scrollTo(0,0);
+}
 function chooseMode(next){
- mode=next;$('home').hidden=true;$('connect').hidden=false;
+ showPage('Home');mode=next;$('home').hidden=true;$('connect').hidden=false;$('privacy').hidden=false;
  $('modeLabel').textContent=next==='send'?'Invia':'Ricevi';
  $('connectTitle').textContent=next==='send'?'Invia ad Android':'Ricevi da Android';
  $('connectText').textContent=next==='send'?'Collega il destinatario, poi scegli i file da inviare.':'Collega il mittente, poi scarica i file che condivide.';
@@ -61,7 +67,11 @@ $('sendMode').onclick=()=>chooseMode('send');
 $('receiveMode').onclick=()=>chooseMode('receive');
 $('quickScan').onclick=()=>{chooseMode('send');scan()};
 $('quickLink').onclick=()=>{chooseMode('send');$('entry').hidden=false;$('link').focus()};
-$('backHome').onclick=()=>{stop();$('entry').hidden=true;$('connect').hidden=true;$('home').hidden=false;message('')};
+$('backHome').onclick=()=>showPage('Home');
+for(const key of ['Home','History','Settings'])$('nav'+key).onclick=()=>showPage(key);
+$('manage').onclick=()=>showPage('Settings');
+$('historyConnect').onclick=()=>chooseMode('send');
+$('settingsConnect').onclick=()=>chooseMode('send');
 $('scan').onclick=scan;$('stop').onclick=stop;
 $('manual').onclick=()=>{$('entry').hidden=!$('entry').hidden;if(!$('entry').hidden)$('link').focus()};
 $('open').onclick=()=>openSession($('link').value);
