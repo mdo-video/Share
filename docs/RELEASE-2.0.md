@@ -24,3 +24,6 @@ Schermata dedicata, QR a passaggi, rilevamento apertura del browser tramite rich
 
 ## 2.0.11 — Anteprime file Android
 Miniature locali per immagini, PDF e video; PDF sfogliabili all'interno di Share, foto in anteprima grande, fotogramma video e riproduzione tramite app compatibile. Anteprime in selezione, sessione iPhone e cronologia ricevuti. Decodifica fuori dal thread UI, cache miniature limitata, dimensioni bitmap limitate. File non leggibili o non supportati mantengono icona e apertura esterna. Non trasferisce miniature via rete, non apre automaticamente allegati. Anteprima Safari non ancora inclusa. Test su dispositivo necessari.
+
+## Launcher icon — Share identity
+New native launcher resource with emerald background and bidirectional arrows; adaptive and themed icon variants, round launcher reference, identical artwork in the Android Home header and generated PWA icons. PWA offline cache bumped to v4. Existing iPhone Home shortcuts may require removal and re-add to refresh the OS-cached icon. Android application ID, signing and transfer logic unchanged.

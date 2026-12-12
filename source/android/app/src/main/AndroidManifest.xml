@@ -12,7 +12,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
         android:label="MDO Share"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@mipmap/share_launcher"
+        android:roundIcon="@mipmap/share_launcher"
         android:theme="@style/Theme.Share">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
             <intent-filter>

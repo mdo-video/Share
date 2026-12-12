@@ -33,6 +33,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -170,9 +172,7 @@ private fun ShareApp(){
                 0->LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     item{
                         Row(Modifier.fillMaxWidth().padding(top=8.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
-                            Box(Modifier.size(64.dp).clip(RoundedCornerShape(19.dp)).background(Brush.linearGradient(listOf(lerp(cs.primaryContainer,cs.primary,.20f),cs.primaryContainer))),contentAlignment=Alignment.Center){
-                                Icon(Icons.Outlined.SwapHoriz,null,tint=cs.primary,modifier=Modifier.size(38.dp))
-                            }
+                            Image(painterResource(R.drawable.share_brand_logo),"Logo Share",Modifier.size(64.dp).clip(RoundedCornerShape(19.dp)))
                             Column(Modifier.weight(1f)){
                                 Text("Share",style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)
                                 Text("Condividi con i dispositivi vicini",style=MaterialTheme.typography.bodyMedium,color=cs.onSurfaceVariant)
