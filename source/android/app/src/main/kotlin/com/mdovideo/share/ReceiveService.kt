@@ -13,7 +13,7 @@ class ReceiveService:Service(){
         if(intent?.action=="stop"){stopSelf();return START_NOT_STICKY}
         Engine.start(applicationContext)
         Engine.setVisible(applicationContext,true)
-        Engine.setBackground(true)
+        Engine.updateBackground(true)
         channels(this)
         val stop=PendingIntent.getService(this,12,Intent(this,ReceiveService::class.java).setAction("stop"),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         startForeground(47475,NotificationCompat.Builder(this,"share_receive")
@@ -22,7 +22,7 @@ class ReceiveService:Service(){
             .setOngoing(true).setOnlyAlertOnce(true).addAction(0,"Disattiva",stop).build())
         return START_NOT_STICKY
     }
-    override fun onDestroy(){Engine.setBackground(false);clearIncoming(this);super.onDestroy()}
+    override fun onDestroy(){Engine.updateBackground(false);clearIncoming(this);super.onDestroy()}
     companion object{
         fun open(c:Context)=PendingIntent.getActivity(c,11,Intent(c,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         fun channels(c:Context){

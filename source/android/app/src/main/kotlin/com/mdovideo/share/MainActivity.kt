@@ -68,8 +68,8 @@ class MainActivity:ComponentActivity(){
             }
         }
     }
-    override fun onStart(){super.onStart();Engine.setForeground(true)}
-    override fun onStop(){Engine.setForeground(false);super.onStop()}
+    override fun onStart(){super.onStart();Engine.updateForeground(true)}
+    override fun onStop(){Engine.updateForeground(false);super.onStop()}
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);handleShare(intent)}
     @Suppress("DEPRECATION")
     private fun handleShare(i:Intent?){
@@ -278,7 +278,7 @@ private fun ShareApp(){
             OutlinedTextField(ip,{ip=it},label={Text("Indirizzo IP")},placeholder={Text("192.168.1.25")},singleLine=true)
         }
     },confirmButton={Button(onClick={Engine.connect(ip);ipDialog=false}){Text("Connetti")}},dismissButton={TextButton(onClick={ipDialog=false}){Text("Annulla")}})
-    if(editName)AlertDialog(onDismissRequest={editName=false},title={Text("Nome dispositivo")},text={OutlinedTextField(draft,{draft=it},singleLine=true)},confirmButton={Button(onClick={Engine.setName(draft);editName=false}){Text("Salva")}},dismissButton={TextButton(onClick={editName=false}){Text("Annulla")}})
+    if(editName)AlertDialog(onDismissRequest={editName=false},title={Text("Nome dispositivo")},text={OutlinedTextField(draft,{draft=it},singleLine=true)},confirmButton={Button(onClick={Engine.renameDevice(draft);editName=false}){Text("Salva")}},dismissButton={TextButton(onClick={editName=false}){Text("Annulla")}})
     Engine.incoming?.let{r->AlertDialog(onDismissRequest={r.decision.complete(false)},title={Text("File da "+r.peer)},text={
         Column(Modifier.heightIn(max=340.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Text("${r.files.size} file · "+fmt(r.size),fontWeight=FontWeight.Bold)

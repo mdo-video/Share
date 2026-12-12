@@ -100,9 +100,9 @@ object Engine {
         if(!v)incoming?.decision?.complete(false)
         updateLock()
     }
-    fun setForeground(v:Boolean){foreground=v;updateLock()}
-    fun setBackground(v:Boolean){background=v;updateLock()}
-    fun setName(v:String){name=v.trim().take(60).ifBlank{"Android"};prefs().edit().putString("name",name).apply()}
+    fun updateForeground(v:Boolean){foreground=v;updateLock()}
+    fun updateBackground(v:Boolean){background=v;updateLock()}
+    fun renameDevice(v:String){name=v.trim().take(60).ifBlank{"Android"};prefs().edit().putString("name",name).apply()}
     @Synchronized private fun updateLock(){
         if(!started)return
         try {
