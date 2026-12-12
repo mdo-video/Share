@@ -3,3 +3,6 @@ Installable HTTPS launcher, with offline cache, app icon, manifest and local QR 
 
 ## Direction-first flow
 Both launcher and local portal expose Send / Receive. Launcher passes direction as URL fragment; Android portal opens the matching tab. Android Home offers Send/Receive and receive-source chooser. Android QR uses the opposite direction on iPhone. No transfer or pairing protocol changes. Offline cache revision 2. First reopen while online to receive the new shell. Older Android portal ignores the direction fragment until native update.
+
+## Home visual refinement
+Android uses compact header, green dark palette, two tinted action surfaces, outline navigation and nearby device rows. Technical controls moved to Settings (visibility, addresses, background receive and manual IP). PWA light Home follows the device reference with two centered action tiles, SVG icons and a connection card. Quick connect defaults to sending; choosing Receive first preserves receive mode. Native protocol unchanged. Device screenshots still required for visual comparison.

@@ -23,6 +23,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,13 +58,13 @@ class MainActivity:ComponentActivity(){
         setContent{
             val dark=isSystemInDarkTheme()
             val cs=if(dark)darkColorScheme(
-                primary=Color(0xFFAFC7FF),onPrimary=Color(0xFF142C56),primaryContainer=Color(0xFF283D66),onPrimaryContainer=Color(0xFFDCE7FF),
-                background=Color(0xFF101722),surface=Color(0xFF1A2434),surfaceContainer=Color(0xFF1A2434),
-                surfaceContainerLowest=Color(0xFF101722),surfaceContainerLow=Color(0xFF16202E),surfaceContainerHigh=Color(0xFF222F42),surfaceContainerHighest=Color(0xFF2C3B50),
-                surfaceVariant=Color(0xFF253246),outline=Color(0xFF8293AE),
-                onSurface=Color(0xFFEDF2FC),onBackground=Color(0xFFEDF2FC),onSurfaceVariant=Color(0xFFB4C0D4),outlineVariant=Color(0xFF37485F)
+                primary=Color(0xFF79E5BC),onPrimary=Color(0xFF093C2C),primaryContainer=Color(0xFF214D3D),onPrimaryContainer=Color(0xFFBDF5DC),
+                background=Color(0xFF0C201A),surface=Color(0xFF19332A),surfaceContainer=Color(0xFF19332A),
+                surfaceContainerLowest=Color(0xFF0C201A),surfaceContainerLow=Color(0xFF142C24),surfaceContainerHigh=Color(0xFF224036),surfaceContainerHighest=Color(0xFF2C4E40),
+                surfaceVariant=Color(0xFF263E35),outline=Color(0xFF829D90),
+                onSurface=Color(0xFFF0F7F2),onBackground=Color(0xFFF0F7F2),onSurfaceVariant=Color(0xFFB1C9BD),outlineVariant=Color(0xFF365447)
             )else lightColorScheme(
-                primary=Color(0xFF365DA9),onPrimary=Color.White,primaryContainer=Color(0xFFDCE7FF),onPrimaryContainer=Color(0xFF122952),
+                primary=Color(0xFF365DA9),onPrimary=Color.White,primaryContainer=Color(0xFFBDF5DC),onPrimaryContainer=Color(0xFF122952),
                 background=Color(0xFFF3F6FB),surface=Color.White,surfaceContainer=Color.White,
                 surfaceContainerLowest=Color.White,surfaceContainerLow=Color(0xFFF0F4FA),surfaceContainerHigh=Color(0xFFE6EDF7),surfaceContainerHighest=Color(0xFFDCE6F3),
                 surfaceVariant=Color(0xFFE6EDF7),outline=Color(0xFF71829A),
@@ -164,33 +169,19 @@ private fun ShareApp(){
             when(tab){
                 0->LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     item{
-                        Text("Share",style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)
-                        Text("Condividi con i dispositivi vicini",color=cs.onSurfaceVariant)
+                        Row(Modifier.fillMaxWidth().padding(top=8.dp,bottom=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
+                            Box(Modifier.size(64.dp).clip(RoundedCornerShape(19.dp)).background(Brush.linearGradient(listOf(lerp(cs.primaryContainer,cs.primary,.20f),cs.primaryContainer))),contentAlignment=Alignment.Center){
+                                Icon(Icons.Outlined.SwapHoriz,null,tint=cs.primary,modifier=Modifier.size(38.dp))
+                            }
+                            Column(Modifier.weight(1f)){
+                                Text("Share",style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)
+                                Text("Condividi con i dispositivi vicini",style=MaterialTheme.typography.bodyMedium,color=cs.onSurfaceVariant)
+                            }
+                        }
                         Spacer(Modifier.height(12.dp))
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                            ShareActionTile("Invia","Foto, video e file",Icons.Default.Upload,Modifier.weight(1f)){target=null;picker.launch("*/*")}
-                            ShareActionTile("Ricevi","Da un dispositivo",Icons.Default.Download,Modifier.weight(1f)){receiveChoice=true}
-                        }
-                    }
-                    item{
-                        FluidEngine.Panel(Modifier.fillMaxWidth(),radius=24.dp,hero=true){
-                            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
-                                    FluidEngine.Ring(if(Engine.visible)1f else 0f,Modifier.size(76.dp)){
-                                        Icon(Icons.Default.Share,null,tint=cs.primary,modifier=Modifier.size(30.dp))
-                                    }
-                                    Column(Modifier.weight(1f)){
-                                        Text(Engine.name,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
-                                        Text(if(Engine.visible)"Visibile sulla rete locale" else "Ricezione disattivata",color=cs.onSurfaceVariant)
-                                        Text(Engine.addresses().joinToString(" · ").ifBlank{"Nessuna rete IPv4 rilevata"},style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
-                                    }
-                                    Switch(checked=Engine.visible,onCheckedChange={Engine.setVisible(ctx,it);if(!it&&Engine.background)bg(false)})
-                                }
-                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                    OutlinedButton(onClick={ipDialog=true},modifier=Modifier.weight(1f)){Text("Connetti via IP")}
-                                    OutlinedButton(onClick={bg(!Engine.background)},modifier=Modifier.weight(1f)){Text(if(Engine.background)"Stop background" else "Ricevi in background")}
-                                }
-                            }
+                            ShareActionTile("Invia","Foto, video e file",Icons.Outlined.Upload,Modifier.weight(1f),true){target=null;picker.launch("*/*")}
+                            ShareActionTile("Ricevi","Da un dispositivo",Icons.Outlined.Download,Modifier.weight(1f),false){receiveChoice=true}
                         }
                     }
                     item{WebShareEntry{webDirection=if(sharedUris.isNotEmpty())"send" else "both";webPage=true}}
@@ -212,14 +203,14 @@ private fun ShareApp(){
                     item{
                         Row(verticalAlignment=Alignment.CenterVertically){
                             Text("Dispositivi vicini",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
-                            Text("${Engine.peers.size}",color=cs.primary)
+                            Text("${Engine.peers.size}",style=MaterialTheme.typography.labelLarge,color=cs.primary)
                         }
                     }
                     if(Engine.peers.isEmpty())item{
                         FluidEngine.Panel(Modifier.fillMaxWidth(),radius=18.dp){
                             Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
                                 Text("Nessun dispositivo rilevato",fontWeight=FontWeight.SemiBold)
-                                Text("Apri MDO Share aggiornato sull'altro dispositivo e attiva la visibilità. Usa la stessa rete Wi-Fi o un hotspot. Se non appare, prova l'IP.",color=cs.onSurfaceVariant)
+                                Text("Apri Share su un altro dispositivo della rete.",style=MaterialTheme.typography.bodyMedium,color=cs.onSurfaceVariant)
                                 TextButton(onClick={ipDialog=true}){Text("Collega manualmente")}
                             }
                         }
@@ -230,15 +221,20 @@ private fun ShareApp(){
                             else{target=p;picker.launch("*/*")}
                         },radius=18.dp){
                             Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                                Icon(if(p.type=="pc")Icons.Default.Computer else Icons.Default.PhoneAndroid,null,tint=cs.primary,modifier=Modifier.size(32.dp))
-                                Column(Modifier.weight(1f)){Text(p.name,fontWeight=FontWeight.Bold);Text(p.ip+" · "+if(p.type=="pc")"Computer" else "Android",color=cs.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)}
-                                Icon(Icons.Default.Send,"Invia",tint=cs.primary)
+                                Box(Modifier.size(45.dp).background(cs.primaryContainer,RoundedCornerShape(13.dp)),contentAlignment=Alignment.Center){
+                                    Icon(if(p.type=="pc")Icons.Outlined.Computer else Icons.Outlined.PhoneAndroid,null,tint=cs.primary,modifier=Modifier.size(25.dp))
+                                }
+                                Column(Modifier.weight(1f)){Text(p.name,fontWeight=FontWeight.SemiBold,style=MaterialTheme.typography.titleMedium);Text(if(p.type=="pc")"Computer" else "Android",color=cs.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)}
+                                Icon(Icons.Outlined.ChevronRight,"Invia",tint=cs.onSurfaceVariant)
                             }
                         }
                     }
                     if(Engine.error.isNotBlank())item{Text(Engine.error,color=cs.error,style=MaterialTheme.typography.bodySmall)}
-                    item{Text("Trasferimenti recenti",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)}
-                    if(Engine.transfers.isEmpty())item{Text("Non hai ancora condiviso file.",color=cs.onSurfaceVariant)}
+                    if(Engine.transfers.isNotEmpty())item{Text("Trasferimenti recenti",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)}
+                    item{Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){
+                        Box(Modifier.size(8.dp).background(if(Engine.visible)cs.primary else cs.outline,RoundedCornerShape(4.dp)))
+                        Spacer(Modifier.width(8.dp));Text(if(Engine.visible)"Visibile sulla rete locale" else "Ricezione disattivata",style=MaterialTheme.typography.labelMedium,color=cs.onSurfaceVariant,modifier=Modifier.weight(1f));TextButton(onClick={tab=2}){Text("Gestisci")}
+                    }}
                     items(Engine.transfers.take(8),key={it.id}){TransferCard(it)}
                 }
                 1->LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp)){
@@ -253,6 +249,14 @@ private fun ShareApp(){
                             Text("Identità dispositivo",fontWeight=FontWeight.Bold)
                             Text(Engine.name,color=cs.onSurfaceVariant)
                             TextButton(onClick={draft=Engine.name;editName=true}){Text("Modifica nome")}
+                            HorizontalDivider()
+                            Row(verticalAlignment=Alignment.CenterVertically){
+                                Column(Modifier.weight(1f)){
+                                    Text("Visibilità sulla rete")
+                                    Text(Engine.addresses().joinToString(" · ").ifBlank{"Nessuna rete IPv4 rilevata"},style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
+                                }
+                                Switch(Engine.visible,onCheckedChange={Engine.setVisible(ctx,it);if(!it&&Engine.background)bg(false)})
+                            }
                             HorizontalDivider()
                             Row(verticalAlignment=Alignment.CenterVertically){
                                 Column(Modifier.weight(1f)){Text("Ricezione in background");Text("Notifica permanente e richiesta di conferma",color=cs.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)}
@@ -281,14 +285,14 @@ private fun ShareApp(){
         FluidEngine.Panel(Modifier.fillMaxWidth().padding(top=8.dp),radius=26.dp){
             Row(Modifier.fillMaxWidth().padding(4.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){
                 val labels=listOf("Home","Cronologia","Impostazioni")
-                val icons=listOf(Icons.Default.Home,Icons.Default.History,Icons.Default.Settings)
+                val icons=listOf(Icons.Outlined.Home,Icons.Outlined.History,Icons.Outlined.Settings)
                 labels.forEachIndexed{i,label->
                     Column(Modifier.weight(1f).clickable{tab=i}.padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally){
                         val tint=if(i==tab)cs.primary else cs.onSurfaceVariant
-                        Box(Modifier.width(52.dp).height(30.dp).background(if(i==tab)cs.primaryContainer else Color.Transparent,RoundedCornerShape(16.dp)),contentAlignment=Alignment.Center){
+                        Box(Modifier.width(66.dp).height(32.dp).background(if(i==tab)cs.primaryContainer else Color.Transparent,RoundedCornerShape(16.dp)),contentAlignment=Alignment.Center){
                             Icon(icons[i],label,tint=tint,modifier=Modifier.size(22.dp))
                         }
-                        Text(label,color=tint,style=MaterialTheme.typography.labelSmall,maxLines=1)
+                        Text(label,color=tint,style=MaterialTheme.typography.labelSmall,fontWeight=if(i==tab)FontWeight.SemiBold else FontWeight.Normal,maxLines=1)
                     }
                 }
             }
@@ -352,14 +356,19 @@ private fun fmt(b:Long):String=when{
     }
 }
 
-@Composable private fun ShareActionTile(title:String,subtitle:String,icon:androidx.compose.ui.graphics.vector.ImageVector,modifier:Modifier,onClick:()->Unit){
+@Composable private fun ShareActionTile(title:String,subtitle:String,icon:androidx.compose.ui.graphics.vector.ImageVector,modifier:Modifier,send:Boolean,onClick:()->Unit){
     val cs=MaterialTheme.colorScheme
-    FluidEngine.Panel(modifier.clip(RoundedCornerShape(22.dp)).clickable(onClick=onClick),radius=22.dp,hero=true){
-        Column(Modifier.fillMaxWidth().heightIn(min=112.dp).padding(14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-            Box(Modifier.size(42.dp).background(cs.primaryContainer,RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center){
-                Icon(icon,null,tint=cs.onPrimaryContainer,modifier=Modifier.size(25.dp))
-            }
-            Text(title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+    val dark=cs.background.luminance()<.4f
+    val shape=RoundedCornerShape(24.dp)
+    val upper=if(dark){if(send)Color(0xFF176846) else Color(0xFF235456)}else if(send)Color(0xFFD8EEFF) else Color(0xFFDDE4FF)
+    val lower=if(dark){if(send)Color(0xFF163C2C) else Color(0xFF183B3D)}else if(send)Color(0xFFBFDEFA) else Color(0xFFCCD9F9)
+    Box(modifier.clip(shape).background(Brush.linearGradient(listOf(upper,lower)))
+        .border(1.dp,Brush.linearGradient(listOf(lerp(upper,cs.primary,.38f),lower)),shape)
+        .clickable(onClick=onClick)){
+        Column(Modifier.fillMaxWidth().heightIn(min=146.dp).padding(horizontal=16.dp,vertical=18.dp),verticalArrangement=Arrangement.Center){
+            Icon(icon,null,tint=if(dark)Color(0xFF97EBD2) else cs.primary,modifier=Modifier.size(37.dp))
+            Spacer(Modifier.height(13.dp))
+            Text(title,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=cs.onSurface)
             Text(subtitle,style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
         }
     }

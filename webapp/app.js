@@ -59,6 +59,8 @@ function chooseMode(next){
 }
 $('sendMode').onclick=()=>chooseMode('send');
 $('receiveMode').onclick=()=>chooseMode('receive');
+$('quickScan').onclick=()=>{chooseMode('send');scan()};
+$('quickLink').onclick=()=>{chooseMode('send');$('entry').hidden=false;$('link').focus()};
 $('backHome').onclick=()=>{stop();$('entry').hidden=true;$('connect').hidden=true;$('home').hidden=false;message('')};
 $('scan').onclick=scan;$('stop').onclick=stop;
 $('manual').onclick=()=>{$('entry').hidden=!$('entry').hidden;if(!$('entry').hidden)$('link').focus()};
