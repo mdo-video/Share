@@ -23,9 +23,6 @@ object Updater {
         c.readTimeout = 30000
         c.instanceFollowRedirects = follow
         c.setRequestProperty("Accept", accept)
-        if (BuildConfig.UPDATE_TOKEN.isNotEmpty() && url.startsWith("https://api.github.com")) {
-            c.setRequestProperty("Authorization", "Bearer ${BuildConfig.UPDATE_TOKEN}")
-        }
         return c
     }
 
@@ -37,13 +34,13 @@ object Updater {
             val j = JSONObject(c.inputStream.bufferedReader().readText())
             val tag = j.getString("tag_name")
             val code = tag.substringAfterLast('.').toLongOrNull() ?: return@withContext null
-            val current = ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode
+            val current = androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(ctx.packageManager.getPackageInfo(ctx.packageName, 0))
             if (code <= current) return@withContext null
             val assets = j.getJSONArray("assets")
             for (i in 0 until assets.length()) {
                 val a = assets.getJSONObject(i)
                 if (a.getString("name") == APK_NAME) {
-                    return@withContext UpdateInfo(code, tag.removePrefix("v"), a.getString("url"))
+                    return@withContext UpdateInfo(code, tag.removePrefix("v"), a.getString("browser_download_url"))
                 }
             }
             null

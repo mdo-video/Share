@@ -1,2 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<paths><cache-path name="updates" path="updates/" /></paths>
+<paths>
+    <cache-path name="updates" path="updates/" />
+    <cache-path name="shared_text" path="shared/" />
+    <external-files-path name="received" path="Download/" />
+    <files-path name="received_internal" path="received/" />
+</paths>

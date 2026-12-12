@@ -15,15 +15,16 @@ class ShareTileService : TileService() {
     }
 
     override fun onClick() {
-        Engine.setVisible(applicationContext, !Engine.visible)
-        refresh()
+        val intent=android.content.Intent(this,MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        if(Build.VERSION.SDK_INT>=34)startActivityAndCollapse(android.app.PendingIntent.getActivity(this,13,intent,android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT))
+        else @Suppress("DEPRECATION") startActivityAndCollapse(intent)
     }
 
     private fun refresh() {
         val t = qsTile ?: return
         t.label = "MDO Share"
-        t.state = if (Engine.visible) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        if (Build.VERSION.SDK_INT >= 29) t.subtitle = if (Engine.visible) "Visibile" else "Nascosto"
+        t.state = if (Engine.visible && Engine.background) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        if (Build.VERSION.SDK_INT >= 29) t.subtitle = if (Engine.visible && Engine.background) "Ricezione attiva" else "Apri Share"
         t.updateTile()
     }
 }

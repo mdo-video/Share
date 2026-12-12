@@ -1,6 +1,8 @@
 package com.mdovideo.share
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -10,407 +12,319 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import com.mdovideo.fluid.FluidEngine
 import kotlinx.coroutines.launch
+import java.io.File
+import java.util.UUID
 import java.util.Locale
-import kotlin.math.cos
-import kotlin.math.sin
 
-val Bg = Color(0xFF0E0F14)
-val Surf = Color(0xFF181A22)
-val Accent = Color(0xFF6B4EFF)
-val Accent2 = Color(0xFFA78BFF)
-val Muted = Color(0xFF9AA0B4)
+private var sharedUris by mutableStateOf(emptyList<Uri>())
+private val active=setOf("Preparazione","Connessione","Attesa conferma","In corso")
 
-var sharedUris by mutableStateOf(listOf<Uri>())
-
-class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
+class MainActivity:ComponentActivity(){
+    override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         Engine.start(applicationContext)
         handleShare(intent)
-        val transparent = android.graphics.Color.TRANSPARENT
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(transparent),
-            navigationBarStyle = SystemBarStyle.dark(transparent)
-        )
-        setContent {
-            MaterialTheme(
-                colorScheme = darkColorScheme(
-                    primary = Accent, onPrimary = Color.White, secondary = Accent2,
-                    background = Bg, surface = Surf,
-                    onBackground = Color(0xFFF2F3F7), onSurface = Color(0xFFF2F3F7)
-                )
-            ) { App() }
+        setContent{
+            val dark=isSystemInDarkTheme()
+            val cs=if(dark)darkColorScheme(
+                primary=Color(0xFFAFC7FF),onPrimary=Color(0xFF142C56),primaryContainer=Color(0xFF283D66),onPrimaryContainer=Color(0xFFDCE7FF),
+                background=Color(0xFF101722),surface=Color(0xFF1A2434),surfaceContainer=Color(0xFF1A2434),
+                onSurface=Color(0xFFEDF2FC),onBackground=Color(0xFFEDF2FC),onSurfaceVariant=Color(0xFFB4C0D4),outlineVariant=Color(0xFF37485F)
+            )else lightColorScheme(
+                primary=Color(0xFF365DA9),onPrimary=Color.White,primaryContainer=Color(0xFFDCE7FF),onPrimaryContainer=Color(0xFF122952),
+                background=Color(0xFFF3F6FB),surface=Color.White,surfaceContainer=Color.White,
+                onSurface=Color(0xFF182537),onBackground=Color(0xFF182537),onSurfaceVariant=Color(0xFF506179),outlineVariant=Color(0xFFD0DAE9)
+            )
+            SideEffect{
+                val transparent=android.graphics.Color.TRANSPARENT
+                enableEdgeToEdge(statusBarStyle=if(dark)SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent,transparent),
+                    navigationBarStyle=if(dark)SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent,transparent))
+            }
+            MaterialTheme(colorScheme=cs,shapes=Shapes(large=RoundedCornerShape(20.dp),extraLarge=RoundedCornerShape(28.dp))){
+                Surface(Modifier.fillMaxSize(),color=cs.background,contentColor=cs.onBackground){ShareApp()}
+            }
         }
     }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        handleShare(intent)
-    }
-
+    override fun onStart(){super.onStart();Engine.setForeground(true)}
+    override fun onStop(){Engine.setForeground(false);super.onStop()}
+    override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);handleShare(intent)}
     @Suppress("DEPRECATION")
-    private fun handleShare(i: Intent?) {
-        if (i == null) return
-        val uris: List<Uri> = when (i.action) {
-            Intent.ACTION_SEND -> listOfNotNull(
-                if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-                else i.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
-            )
-            Intent.ACTION_SEND_MULTIPLE ->
-                (if (Build.VERSION.SDK_INT >= 33) i.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
-                else i.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)) ?: emptyList()
-            else -> emptyList()
+    private fun handleShare(i:Intent?){
+        if(i==null)return
+        val uris=when(i.action){
+            Intent.ACTION_SEND->listOfNotNull(if(Build.VERSION.SDK_INT>=33)i.getParcelableExtra(Intent.EXTRA_STREAM,Uri::class.java)else i.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
+            Intent.ACTION_SEND_MULTIPLE->(if(Build.VERSION.SDK_INT>=33)i.getParcelableArrayListExtra(Intent.EXTRA_STREAM,Uri::class.java)else i.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM))?:emptyList()
+            else->emptyList()
+        }.filter{it.scheme=="content"}
+        if(uris.isNotEmpty()){sharedUris=uris;return}
+        if(i.action==Intent.ACTION_SEND){
+            val text=i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+            if(!text.isNullOrBlank()){
+                val dir=File(cacheDir,"shared").apply{mkdirs()}
+                val f=File(dir,"Condivisione-"+UUID.randomUUID().toString().take(8)+".txt")
+                f.writeText(text)
+                sharedUris=listOf(FileProvider.getUriForFile(this,"$packageName.fileprovider",f))
+            }
         }
-        if (uris.isNotEmpty()) sharedUris = uris
     }
 }
 
 @Composable
-fun App() {
-    val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var tab by remember { mutableStateOf(0) }
-    var update by remember { mutableStateOf<UpdateInfo?>(null) }
-    var progress by remember { mutableStateOf<Float?>(null) }
-    var status by remember { mutableStateOf("") }
-    var pending by remember { mutableStateOf<Peer?>(null) }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
-        pending?.let { p -> uris.forEach { Engine.send(p, it) } }
+private fun ShareApp(){
+    val ctx=LocalContext.current
+    val cs=MaterialTheme.colorScheme
+    val scope=rememberCoroutineScope()
+    var tab by remember{mutableStateOf(0)}
+    var target by remember{mutableStateOf<Peer?>(null)}
+    var ipDialog by remember{mutableStateOf(false)}
+    var editName by remember{mutableStateOf(false)}
+    var ip by remember{mutableStateOf("")}
+    var draft by remember{mutableStateOf("")}
+    var update by remember{mutableStateOf<UpdateInfo?>(null)}
+    var downloading by remember{mutableStateOf<Float?>(null)}
+    var message by remember{mutableStateOf("")}
+    val picker=rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()){uris->
+        if(uris.isNotEmpty()){
+            val p=target
+            if(p!=null){Engine.sendMany(p,uris);sharedUris=emptyList()}else sharedUris=uris
+            tab=0
+        }
+        target=null
     }
-    val version = remember { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" }
-
-    LaunchedEffect(Unit) { update = Updater.check(ctx) }
-
-    Surface(Modifier.fillMaxSize(), color = Bg) {
-        Column(Modifier.systemBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
-            update?.let { info ->
-                UpdateBanner(info, progress) {
-                    scope.launch {
-                        progress = 0f
-                        try {
-                            val f = Updater.download(ctx, info) { p -> progress = p }
-                            Updater.install(ctx, f)
-                        } catch (e: Exception) {
-                            status = "Download non riuscito"
+    fun enableBackground(){
+        try{ContextCompat.startForegroundService(ctx,Intent(ctx,ReceiveService::class.java))}
+        catch(e:Exception){message="Impossibile attivare la ricezione in background."}
+    }
+    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
+        if(granted)enableBackground()else message="Consenti le notifiche per ricevere richieste in background."
+    }
+    fun bg(v:Boolean){
+        if(!v){ctx.stopService(Intent(ctx,ReceiveService::class.java));return}
+        if(Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(ctx,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)
+            permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        else enableBackground()
+    }
+    LaunchedEffect(Unit){update=Updater.check(ctx)}
+    LaunchedEffect(sharedUris){if(sharedUris.isNotEmpty())tab=0}
+    Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal=16.dp,vertical=8.dp)){
+        update?.let{u->
+            FluidEngine.Panel(Modifier.fillMaxWidth().padding(bottom=8.dp),radius=18.dp){
+                Column(Modifier.fillMaxWidth().padding(12.dp)){
+                    Row(verticalAlignment=Alignment.CenterVertically){
+                        Column(Modifier.weight(1f)){Text("Aggiornamento disponibile",fontWeight=FontWeight.Bold);Text(u.versionName,color=cs.onSurfaceVariant)}
+                        TextButton(enabled=downloading==null,onClick={scope.launch{
+                            downloading=0f
+                            try{Updater.install(ctx,Updater.download(ctx,u){downloading=it})}
+                            catch(e:Exception){message="Download non riuscito"}
+                            downloading=null
+                        }}){Text("Aggiorna")}
+                    }
+                    downloading?.let{FluidEngine.Meter(it,Modifier.fillMaxWidth())}
+                }
+            }
+        }
+        if(message.isNotEmpty()){Text(message,color=cs.error,style=MaterialTheme.typography.bodySmall);TextButton(onClick={message=""}){Text("Chiudi")}}
+        Box(Modifier.weight(1f).fillMaxWidth()){
+            when(tab){
+                0->LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    item{
+                        Text("Share",style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)
+                        Text("Invia file ai dispositivi sulla tua rete",color=cs.onSurfaceVariant)
+                    }
+                    item{
+                        FluidEngine.Panel(Modifier.fillMaxWidth(),radius=24.dp,hero=true){
+                            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)){
+                                    FluidEngine.Ring(if(Engine.visible)1f else 0f,Modifier.size(76.dp)){
+                                        Icon(Icons.Default.Share,null,tint=cs.primary,modifier=Modifier.size(30.dp))
+                                    }
+                                    Column(Modifier.weight(1f)){
+                                        Text(Engine.name,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+                                        Text(if(Engine.visible)"Visibile sulla rete locale" else "Ricezione disattivata",color=cs.onSurfaceVariant)
+                                        Text(Engine.addresses().joinToString(" · ").ifBlank{"Nessuna rete IPv4 rilevata"},style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
+                                    }
+                                    Switch(checked=Engine.visible,onCheckedChange={Engine.setVisible(ctx,it);if(!it&&Engine.background)bg(false)})
+                                }
+                                Button(onClick={target=null;picker.launch("*/*")},modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)){
+                                    Icon(Icons.Default.Add,null);Spacer(Modifier.width(8.dp));Text("Seleziona file")
+                                }
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                    OutlinedButton(onClick={ipDialog=true},modifier=Modifier.weight(1f)){Text("Connetti via IP")}
+                                    OutlinedButton(onClick={bg(!Engine.background)},modifier=Modifier.weight(1f)){Text(if(Engine.background)"Stop background" else "Ricevi in background")}
+                                }
+                            }
                         }
-                        progress = null
                     }
+                    if(sharedUris.isNotEmpty())item{
+                        FluidEngine.Panel(Modifier.fillMaxWidth(),radius=18.dp){
+                            Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){
+                                Column(Modifier.weight(1f)){
+                                    Text("${sharedUris.size} file pronti",fontWeight=FontWeight.Bold)
+                                    Text("Tocca un dispositivo qui sotto",color=cs.onSurfaceVariant)
+                                }
+                                TextButton(onClick={sharedUris=emptyList()}){Text("Rimuovi")}
+                            }
+                        }
+                    }
+                    item{
+                        Row(verticalAlignment=Alignment.CenterVertically){
+                            Text("Dispositivi vicini",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+                            Text("${Engine.peers.size}",color=cs.primary)
+                        }
+                    }
+                    if(Engine.peers.isEmpty())item{
+                        FluidEngine.Panel(Modifier.fillMaxWidth(),radius=18.dp){
+                            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                                Text("Nessun dispositivo rilevato",fontWeight=FontWeight.SemiBold)
+                                Text("Apri MDO Share aggiornato sull'altro dispositivo e attiva la visibilità. Usa la stessa rete Wi-Fi o un hotspot. Se non appare, prova l'IP.",color=cs.onSurfaceVariant)
+                                TextButton(onClick={ipDialog=true}){Text("Collega manualmente")}
+                            }
+                        }
+                    }
+                    items(Engine.peers,key={it.id}){p->
+                        FluidEngine.Panel(Modifier.fillMaxWidth().clickable{
+                            if(sharedUris.isNotEmpty()){Engine.sendMany(p,sharedUris);sharedUris=emptyList()}
+                            else{target=p;picker.launch("*/*")}
+                        },radius=18.dp){
+                            Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                                Icon(if(p.type=="pc")Icons.Default.Computer else Icons.Default.PhoneAndroid,null,tint=cs.primary,modifier=Modifier.size(32.dp))
+                                Column(Modifier.weight(1f)){Text(p.name,fontWeight=FontWeight.Bold);Text(p.ip+" · "+if(p.type=="pc")"Computer" else "Android",color=cs.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)}
+                                Icon(Icons.Default.Send,"Invia",tint=cs.primary)
+                            }
+                        }
+                    }
+                    if(Engine.error.isNotBlank())item{Text(Engine.error,color=cs.error,style=MaterialTheme.typography.bodySmall)}
+                    item{Text("Trasferimenti recenti",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)}
+                    if(Engine.transfers.isEmpty())item{Text("Non hai ancora condiviso file.",color=cs.onSurfaceVariant)}
+                    items(Engine.transfers.take(8),key={it.id}){TransferCard(it)}
                 }
-            }
-            Box(Modifier.weight(1f)) {
-                when (tab) {
-                    0 -> Home(Engine.peers, Engine.transfers.take(3)) { pending = it; pick.launch("*/*") }
-                    1 -> History(Engine.transfers)
-                    else -> SettingsScreen(version, status) {
-                        scope.launch {
-                            status = "Controllo in corso..."
-                            val u = Updater.check(ctx)
-                            update = u
-                            status = if (u == null) "Sei aggiornato" else "Disponibile la versione ${u.versionName}"
+                1->LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                    item{Text("Cronologia",style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)}
+                    if(Engine.transfers.isEmpty())item{Text("Nessun trasferimento",color=cs.onSurfaceVariant)}
+                    items(Engine.transfers,key={it.id}){TransferCard(it)}
+                }
+                else->Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    Text("Impostazioni",style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)
+                    FluidEngine.Panel(Modifier.fillMaxWidth(),radius=20.dp){
+                        Column(Modifier.fillMaxWidth().padding(16.dp)){
+                            Text("Identità dispositivo",fontWeight=FontWeight.Bold)
+                            Text(Engine.name,color=cs.onSurfaceVariant)
+                            TextButton(onClick={draft=Engine.name;editName=true}){Text("Modifica nome")}
+                            HorizontalDivider()
+                            Row(verticalAlignment=Alignment.CenterVertically){
+                                Column(Modifier.weight(1f)){Text("Ricezione in background");Text("Notifica permanente e richiesta di conferma",color=cs.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)}
+                                Switch(Engine.background,onCheckedChange={bg(it)})
+                            }
+                            TextButton(onClick={requestTile(ctx)}){Text("Aggiungi ai comandi rapidi")}
+                        }
+                    }
+                    FluidEngine.Panel(Modifier.fillMaxWidth(),radius=20.dp){
+                        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                            Text("Privacy e connessione",fontWeight=FontWeight.Bold)
+                            Text("TLS sulla rete locale. Confronta il codice del destinatario sui due dispositivi prima di accettare. Nessun server cloud.",color=cs.onSurfaceVariant)
+                            Text("I dispositivi possono essere rilevati solo sulla rete locale. Gli hotspot isolati e il firewall possono bloccare le connessioni.",color=cs.onSurfaceVariant)
+                            TextButton(onClick={ipDialog=true}){Text("Connessione manuale")}
+                        }
+                    }
+                    FluidEngine.Panel(Modifier.fillMaxWidth(),radius=20.dp){
+                        Column(Modifier.fillMaxWidth().padding(16.dp)){
+                            Text("Versione "+(ctx.packageManager.getPackageInfo(ctx.packageName,0).versionName ?: ""),fontWeight=FontWeight.Bold)
+                            TextButton(onClick={scope.launch{message="Controllo in corso…";update=Updater.check(ctx);message=if(update==null)"Nessun aggiornamento rilevato" else "Aggiornamento disponibile"}}){Text("Controlla aggiornamenti")}
                         }
                     }
                 }
             }
-            BottomBar(tab) { tab = it }
-            Engine.incoming?.let { IncomingDialog(it) }
-            if (sharedUris.isNotEmpty()) {
-                SharePicker(
-                    sharedUris.size, Engine.peers,
-                    { p -> sharedUris.forEach { Engine.send(p, it) }; sharedUris = emptyList(); tab = 0 },
-                    { sharedUris = emptyList() }
-                )
-            }
         }
-    }
-}
-
-@Composable
-fun Home(peers: List<Peer>, transfers: List<Transfer>, onPeer: (Peer) -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Text("Condividi", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Text(
-            when {
-                !Engine.visible -> "Sei nascosto: gli altri non ti vedono"
-                peers.isEmpty() -> "Cerco dispositivi sulla stessa rete Wi-Fi..."
-                else -> "Tocca un dispositivo per inviare un file"
-            },
-            color = Muted, fontSize = 14.sp
-        )
-        Spacer(Modifier.height(8.dp))
-        Radar(peers, onPeer, Modifier.size(340.dp).align(Alignment.CenterHorizontally))
-        Spacer(Modifier.height(8.dp))
-        transfers.forEach {
-            TransferCard(it)
-            Spacer(Modifier.height(8.dp))
-        }
-    }
-}
-
-@Composable
-fun History(transfers: List<Transfer>) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Text("Cronologia", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        if (transfers.isEmpty()) Text("Nessun trasferimento", color = Muted, fontSize = 14.sp)
-        Spacer(Modifier.height(12.dp))
-        transfers.forEach {
-            TransferCard(it)
-            Spacer(Modifier.height(8.dp))
-        }
-    }
-}
-
-@Composable
-fun Radar(peers: List<Peer>, onPeer: (Peer) -> Unit, modifier: Modifier = Modifier) {
-    val t = rememberInfiniteTransition(label = "radar")
-    val p by t.animateFloat(0f, 1f, infiniteRepeatable(tween(3000, easing = LinearEasing), RepeatMode.Restart), label = "p")
-    Box(modifier, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val r = size.minDimension / 2
-            for (k in 1..3) drawCircle(Accent.copy(alpha = 0.18f), radius = r * k / 3.2f, style = Stroke(1.dp.toPx()))
-            for (i in 0..2) {
-                val f = (p + i / 3f) % 1f
-                drawCircle(Accent.copy(alpha = 0.5f * (1f - f)), radius = r * f, style = Stroke(2.dp.toPx()))
-            }
-            drawCircle(Accent.copy(alpha = 0.12f), radius = r * 0.33f)
-        }
-        Box(Modifier.size(72.dp).clip(CircleShape).background(Accent))
-        peers.take(6).forEachIndexed { i, peer ->
-            val a = Math.toRadians(i * 137.5 - 60)
-            Device(peer, (100 * cos(a)).dp, (100 * sin(a)).dp, onPeer)
-        }
-    }
-}
-
-@Composable
-fun Device(peer: Peer, x: Dp, y: Dp, onClick: (Peer) -> Unit) {
-    Column(Modifier.offset(x, y).clickable { onClick(peer) }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(52.dp).clip(CircleShape).background(Color(0xFF232634)).border(2.dp, Accent2, CircleShape))
-        Text(
-            peer.name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 96.dp).padding(top = 6.dp)
-        )
-    }
-}
-
-fun fmt(b: Long): String = when {
-    b >= (1L shl 30) -> String.format(Locale.ITALY, "%.1f GB", b / 1073741824.0)
-    b >= (1L shl 20) -> String.format(Locale.ITALY, "%.1f MB", b / 1048576.0)
-    else -> String.format(Locale.ITALY, "%d KB", b / 1024)
-}
-
-@Composable
-fun TransferCard(t: Transfer) {
-    val progress = if (t.size > 0) (t.done.toFloat() / t.size).coerceIn(0f, 1f) else 0f
-    val who = if (t.incoming) "Da ${t.peer}" else "A ${t.peer}"
-    val ring = if (t.state == "Completato") 1f else progress
-    val label = when (t.state) {
-        "Completato" -> "OK"
-        "In corso" -> "${(progress * 100).toInt()}%"
-        else -> "!"
-    }
-    Surface(color = Surf, shape = RoundedCornerShape(24.dp)) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(56.dp).clip(RoundedCornerShape(16.dp))
-                    .background(Brush.linearGradient(listOf(Accent, Color(0xFF1E1B3A))))
-            )
-            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                Text(t.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${fmt(t.size)} · $who · ${t.state}", fontSize = 13.sp, color = Muted)
-            }
-            Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val w = 5.dp.toPx()
-                    val s = Size(size.width - w, size.height - w)
-                    val tl = Offset(w / 2, w / 2)
-                    drawArc(Color(0xFF2A2D3C), 0f, 360f, false, tl, s, style = Stroke(w))
-                    drawArc(Accent2, -90f, 360f * ring, false, tl, s, style = Stroke(w, cap = StrokeCap.Round))
-                }
-                Text(label, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-}
-
-@Composable
-fun IncomingDialog(req: Incoming) {
-    AlertDialog(
-        onDismissRequest = { req.decision.complete(false) },
-        containerColor = Surf,
-        shape = RoundedCornerShape(24.dp),
-        title = { Text("${req.peer} vuole inviarti un file") },
-        text = { Text("${req.name} · ${fmt(req.size)}") },
-        confirmButton = { Button(onClick = { req.decision.complete(true) }) { Text("Accetta") } },
-        dismissButton = { TextButton(onClick = { req.decision.complete(false) }) { Text("Rifiuta") } }
-    )
-}
-
-@Composable
-fun UpdateBanner(info: UpdateInfo, progress: Float?, onClick: () -> Unit) {
-    Surface(color = Accent, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Aggiornamento disponibile", fontWeight = FontWeight.Bold)
-                    Text("Versione ${info.versionName}", fontSize = 13.sp)
-                }
-                Button(
-                    onClick = onClick, enabled = progress == null,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Accent)
-                ) { Text("Aggiorna") }
-            }
-            if (progress != null) {
-                LinearProgressIndicator(
-                    progress = { progress }, color = Color.White, trackColor = Color(0x55FFFFFF),
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun Placeholder(title: String, text: String) {
-    Column {
-        Text(title, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Text(text, color = Muted, fontSize = 14.sp)
-    }
-}
-
-@Composable
-fun SettingsScreen(version: String, status: String, onCheck: () -> Unit) {
-    val ctx = LocalContext.current
-    Column {
-        Text("Impostazioni", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(16.dp))
-        Surface(color = Surf, shape = RoundedCornerShape(24.dp)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Text("Versione $version", fontWeight = FontWeight.SemiBold)
-                if (status.isNotEmpty()) Text(status, color = Muted, fontSize = 13.sp)
-                Spacer(Modifier.height(12.dp))
-                Button(onClick = onCheck, modifier = Modifier.height(48.dp)) { Text("Controlla aggiornamenti") }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        Surface(color = Surf, shape = RoundedCornerShape(24.dp)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Visibile ai dispositivi vicini", fontWeight = FontWeight.SemiBold)
-                        Text("Se spento, nessuno può inviarti file", color = Muted, fontSize = 13.sp)
-                    }
-                    Switch(checked = Engine.visible, onCheckedChange = { Engine.setVisible(ctx, it) })
-                }
-                Spacer(Modifier.height(12.dp))
-                Button(onClick = { requestTile(ctx) }, modifier = Modifier.height(48.dp)) { Text("Aggiungi ai toggle rapidi") }
-            }
-        }
-    }
-}
-
-@Composable
-fun BottomBar(selected: Int, onSelect: (Int) -> Unit) {
-    Surface(color = Surf, shape = RoundedCornerShape(28.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            listOf("Home", "Cronologia", "Impostazioni").forEachIndexed { i, label ->
-                val on = i == selected
-                Button(
-                    onClick = { onSelect(i) },
-                    modifier = Modifier.height(48.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    contentPadding = PaddingValues(horizontal = 14.dp),
-                    elevation = null,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (on) Accent else Color.Transparent,
-                        contentColor = if (on) Color.White else Muted
-                    )
-                ) { Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
-            }
-        }
-    }
-}
-
-@Composable
-fun SharePicker(count: Int, peers: List<Peer>, onPick: (Peer) -> Unit, onCancel: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onCancel,
-        containerColor = Surf,
-        shape = RoundedCornerShape(24.dp),
-        title = { Text(if (count == 1) "Invia 1 file a..." else "Invia $count file a...") },
-        text = {
-            Column {
-                if (peers.isEmpty()) {
-                    Text("Nessun dispositivo trovato. Apri MDO Share sull'altro dispositivo, sulla stessa rete Wi-Fi.", color = Muted)
-                }
-                peers.forEach { p ->
-                    TextButton(onClick = { onPick(p) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(p.name, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FluidEngine.Panel(Modifier.fillMaxWidth().padding(top=8.dp),radius=26.dp){
+            Row(Modifier.fillMaxWidth().padding(4.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                val labels=listOf("Home","Cronologia","Impostazioni")
+                val icons=listOf(Icons.Default.Home,Icons.Default.History,Icons.Default.Settings)
+                labels.forEachIndexed{i,label->
+                    Column(Modifier.weight(1f).clickable{tab=i}.padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                        val tint=if(i==tab)cs.primary else cs.onSurfaceVariant
+                        Icon(icons[i],label,tint=tint,modifier=Modifier.size(24.dp))
+                        Text(label,color=tint,style=MaterialTheme.typography.labelSmall,maxLines=1)
                     }
                 }
             }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onCancel) { Text("Annulla") } }
-    )
+        }
+    }
+    if(ipDialog)AlertDialog(onDismissRequest={ipDialog=false},title={Text("Collega dispositivo")},text={
+        Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Text("Inserisci l'indirizzo IPv4 mostrato sull'altro dispositivo. Deve avere Share aperto e visibile.")
+            OutlinedTextField(ip,{ip=it},label={Text("Indirizzo IP")},placeholder={Text("192.168.1.25")},singleLine=true)
+        }
+    },confirmButton={Button(onClick={Engine.connect(ip);ipDialog=false}){Text("Connetti")}},dismissButton={TextButton(onClick={ipDialog=false}){Text("Annulla")}})
+    if(editName)AlertDialog(onDismissRequest={editName=false},title={Text("Nome dispositivo")},text={OutlinedTextField(draft,{draft=it},singleLine=true)},confirmButton={Button(onClick={Engine.setName(draft);editName=false}){Text("Salva")}},dismissButton={TextButton(onClick={editName=false}){Text("Annulla")}})
+    Engine.incoming?.let{r->AlertDialog(onDismissRequest={r.decision.complete(false)},title={Text("File da "+r.peer)},text={
+        Column(Modifier.heightIn(max=340.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(6.dp)){
+            Text("${r.files.size} file · "+fmt(r.size),fontWeight=FontWeight.Bold)
+            Text("Codice destinatario: "+r.code,style=MaterialTheme.typography.titleLarge,color=cs.primary)
+            Text("Verifica che il codice coincida con quello mostrato al mittente.",color=cs.onSurfaceVariant)
+            r.files.forEach{Text(it.name+" · "+fmt(it.size),style=MaterialTheme.typography.bodySmall)}
+        }
+    },confirmButton={Button(onClick={r.decision.complete(true)}){Text("Accetta")}},dismissButton={TextButton(onClick={r.decision.complete(false)}){Text("Rifiuta")}})}
+}
+
+private fun fmt(b:Long):String=when{
+    b>=1073741824L->String.format(Locale.ITALY,"%.1f GB",b/1073741824.0)
+    b>=1048576L->String.format(Locale.ITALY,"%.1f MB",b/1048576.0)
+    b>=1024L->String.format(Locale.ITALY,"%.1f KB",b/1024.0)
+    else->"$b B"
+}
+@Composable private fun TransferCard(t:Transfer){
+    val ctx=LocalContext.current
+    val cs=MaterialTheme.colorScheme
+    val p=if(t.state=="Completato")1f else if(t.size>0)(t.done.toDouble()/t.size).toFloat().coerceIn(0f,1f) else 0f
+    FluidEngine.Panel(Modifier.fillMaxWidth(),radius=20.dp){
+        Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                FluidEngine.Ring(p,Modifier.size(52.dp)){
+                    Icon(if(t.incoming)Icons.Default.Download else Icons.Default.Upload,null,tint=cs.primary,modifier=Modifier.size(20.dp))
+                }
+                Column(Modifier.weight(1f)){
+                    Text(t.name,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                    Text((if(t.incoming)"Da " else "A ")+t.peer+" · "+fmt(t.size),style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
+                    Text(t.state+(if(t.state=="In corso")" · "+(p*100).toInt()+"%" else ""),color=if(t.state=="Errore")cs.error else cs.primary,style=MaterialTheme.typography.labelMedium)
+                }
+                if(t.state in active)IconButton(onClick={Engine.cancel(t.id)}){Icon(Icons.Default.Close,"Annulla")}
+            }
+            if(t.state=="Attesa conferma")Text("Confronta il codice: "+t.code,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+            if(t.state=="In corso")FluidEngine.Meter(p,Modifier.fillMaxWidth())
+            if(t.error.isNotBlank())Text(t.error,color=cs.error,style=MaterialTheme.typography.bodySmall)
+            if(t.files.isNotEmpty()){
+                t.files.forEachIndexed{i,raw->
+                    TextButton(onClick={
+                        try{
+                            val uri=Uri.parse(raw);val type=ctx.contentResolver.getType(uri) ?: "*/*"
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri,type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                        }catch(e:Exception){android.widget.Toast.makeText(ctx,"Nessuna app per aprire il file",android.widget.Toast.LENGTH_SHORT).show()}
+                    }){Text(if(t.files.size==1)"Apri file ricevuto" else "Apri file "+(i+1))}
+                }
+            }
+        }
+    }
 }
