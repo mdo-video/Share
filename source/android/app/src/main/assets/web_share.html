@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101722"><title>MDO Share Web</title>
+<style>
+:root{color-scheme:light dark;--bg:#101722;--panel:#1a2434;--ink:#edf2fc;--muted:#b4c0d4;--accent:#afc7ff;--line:#37485f;--on:#142c56} @media(prefers-color-scheme:light){:root{--bg:#f3f6fb;--panel:#fff;--ink:#182537;--muted:#506179;--accent:#365da9;--line:#d0dae9;--on:#fff}}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif}main{max-width:620px;margin:auto;padding:calc(env(safe-area-inset-top) + 22px) 18px calc(env(safe-area-inset-bottom) + 26px)}h1{font-size:34px;margin:0 0 4px;letter-spacing:-1px}h2{font-size:20px;margin:0 0 12px}p{line-height:1.45;margin:6px 0;color:var(--muted)}section{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:18px;margin:16px 0}button,.button{font:inherit;font-weight:650;display:block;width:100%;text-align:center;min-height:48px;padding:13px;border:0;border-radius:16px;background:var(--accent);color:var(--on);text-decoration:none;margin:8px 0}button:disabled{opacity:.55}.secondary{background:transparent;color:var(--accent);border:1px solid var(--line)}.file{border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}.small{font-size:13px}.status{white-space:pre-wrap;overflow-wrap:anywhere}progress{width:100%;accent-color:var(--accent);height:12px}input{width:100%;font:inherit;padding:12px 0}#cancel[hidden]{display:none}
+</style></head>
+<body><main><h1>Share</h1><p>iPhone ↔ Android · rete locale</p>
+<section><h2>Invia ad Android</h2><p>Scegli foto, video o altri file. Conferma ogni richiesta sul telefono Android.</p><input id="pick" type="file" multiple aria-label="Seleziona file"><button id="send">Invia file</button><button id="cancel" class="secondary" hidden>Annulla invio</button><progress id="progress" value="0" max="1"></progress><p id="status" class="status" role="status" aria-live="polite">Nessun trasferimento in corso.</p></section>
+<section><h2>Ricevi da Android</h2><p>Qui compaiono solo i file scelti sul telefono Android.</p><div id="files"><p>In attesa di file…</p></div><button id="refresh" class="secondary">Aggiorna elenco</button></section>
+<p class="small">Sessione temporanea. Usa solo una rete privata di cui ti fidi: questa connessione web locale non è cifrata. Non condividere il link con altre persone.</p></main>
+<script>
+const $=id=>document.getElementById(id);
+let xhr=null,stopped=false,sending=false,last='';
+const fmt=n=>n>=1073741824?(n/1073741824).toFixed(1)+' GB':n>=1048576?(n/1048576).toFixed(1)+' MB':n>=1024?(n/1024).toFixed(1)+' KB':n+' B';
+async function refresh(){
+  try{
+    const r=await fetch('files',{cache:'no-store'});if(!r.ok)throw Error();
+    const data=await r.json(),key=JSON.stringify(data);if(last===key)return;last=key;
+    const root=$('files');root.replaceChildren();
+    if(!data.length){const p=document.createElement('p');p.textContent='Nessun file ancora disponibile.';root.append(p)}
+    for(const f of data){
+      const row=document.createElement('div');row.className='file';
+      const name=document.createElement('strong');name.textContent=f.name;
+      const p=document.createElement('p');p.className='small';p.textContent=fmt(f.size);
+      const a=document.createElement('a');a.className='button';a.href='download/'+encodeURIComponent(f.id);a.download=f.name;a.textContent='Scarica';
+      row.append(name,p,a);root.append(row)
+    }
+  }catch(e){last='';$('files').textContent='Sessione non raggiungibile. Controlla la rete e apri Share su Android.'}
+}
+function upload(file,index,total){
+  return new Promise((resolve,reject)=>{
+    const req=new XMLHttpRequest();xhr=req;
+    req.open('POST','upload?name='+encodeURIComponent(file.name));
+    req.setRequestHeader('X-MDO-Web','1');
+    req.timeout=0;
+    req.upload.onprogress=e=>{
+      if(e.lengthComputable){$('progress').value=e.total?e.loaded/e.total:1;$('status').textContent='File '+index+' di '+total+' · '+file.name+'\n'+fmt(e.loaded)+' / '+fmt(e.total)+' · conferma su Android se richiesta'}
+    };
+    req.upload.onload=()=>{$('status').textContent='File '+index+' di '+total+' · attendo conferma di salvataggio su Android…'};
+    req.onload=()=>req.status===200?resolve():reject(Error(req.responseText||'Invio non riuscito.'));
+    req.onerror=()=>reject(Error('Connessione interrotta.'));
+    req.onabort=()=>reject(Error('Invio annullato.'));
+    req.send(file);
+  })
+}
+$('send').onclick=async()=>{
+  if(sending)return;const files=Array.from($('pick').files);if(!files.length){$('status').textContent='Seleziona almeno un file.';return}
+  sending=true;stopped=false;$('send').disabled=true;$('pick').disabled=true;$('cancel').hidden=false;
+  let done=0;
+  try{
+    for(const f of files){if(stopped)throw Error('Invio annullato.');$('progress').value=0;$('status').textContent='Conferma su Android: '+f.name;await upload(f,done+1,files.length);done++}
+    $('progress').value=1;$('status').textContent=done+' file salvati su Android.';$('pick').value='';
+  }catch(e){$('status').textContent=(done?done+' file già salvati. ':'')+e.message}
+  finally{xhr=null;sending=false;$('send').disabled=false;$('pick').disabled=false;$('cancel').hidden=true}
+};
+$('cancel').onclick=()=>{stopped=true;if(xhr)xhr.abort()};
+$('refresh').onclick=refresh;refresh();setInterval(()=>{if(!document.hidden)refresh()},2500);
+</script></body></html>

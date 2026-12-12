@@ -273,13 +273,13 @@ object Engine {
         for(i in 0..9999){val f=File(dir,stem+(if(i==0)"" else " ($i)")+ext);if(f.createNewFile())return f}
         throw IOException("Troppi file con lo stesso nome")
     }
-    private fun store(f:FileOffer,inp:InputStream,onProgress:(Long)->Unit):Uri{
+    private fun store(f:FileOffer,inp:InputStream,verify:Boolean=true,onProgress:(Long)->Unit):Uri{
         if(Build.VERSION.SDK_INT>=29){
             val r=ctx.contentResolver
             val cv=ContentValues().apply{put(MediaStore.Downloads.DISPLAY_NAME,f.name);put(MediaStore.Downloads.RELATIVE_PATH,"Download/MDO Share");put(MediaStore.Downloads.IS_PENDING,1)}
             val uri=r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,cv) ?: throw IOException("Impossibile creare file")
             try{
-                r.openOutputStream(uri)?.use{out->verifyReceive(inp,out,f.size,onProgress)} ?: throw IOException("Impossibile scrivere")
+                r.openOutputStream(uri)?.use{out->if(verify)verifyReceive(inp,out,f.size,onProgress) else pump(inp,out,f.size,onProgress)} ?: throw IOException("Impossibile scrivere")
                 r.update(uri,ContentValues().apply{put(MediaStore.Downloads.IS_PENDING,0)},null,null)
                 return uri
             }catch(e:Exception){r.delete(uri,null,null);throw e}
@@ -288,11 +288,24 @@ object Engine {
             dir.mkdirs();val part=File.createTempFile(".mdo-",".part",dir)
             var target:File?=null
             try{
-                part.outputStream().use{verifyReceive(inp,it,f.size,onProgress)}
+                part.outputStream().use{if(verify)verifyReceive(inp,it,f.size,onProgress) else pump(inp,it,f.size,onProgress)}
                 val dst=reserve(dir,f.name);target=dst
                 if(!part.renameTo(dst)){part.copyTo(dst,overwrite=true);part.delete()}
                 return FileProvider.getUriForFile(ctx,"${ctx.packageName}.fileprovider",dst)
             }catch(e:Exception){target?.delete();throw e}finally{part.delete()}
+        }
+    }
+    internal fun receiveWeb(rawName:String,size:Long,inp:InputStream,socket:Socket):Uri {
+        val f=FileOffer(safe(rawName),size)
+        val t=newTransfer(f.name,size,true,"Browser web",1)
+        try {
+            register(t.id,socket);state(t.id,"In corso")
+            val uri=store(f,inp,verify=false){n->progress(t.id,n)}
+            addFile(t.id,uri.toString());progress(t.id,size);finish(t.id,"Completato")
+            return uri
+        } catch(e:Exception) {
+            finish(t.id,if(cancelled.contains(t.id))"Annullato" else "Errore",e.message ?: "Connessione interrotta")
+            throw e
         }
     }
     private fun verifyReceive(inp:InputStream,out:OutputStream,size:Long,progress:(Long)->Unit){
