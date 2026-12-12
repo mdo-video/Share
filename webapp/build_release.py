@@ -54,4 +54,5 @@ html=html.replace("<head>",f'<head><meta name="share-revision" content="{rev}">'
 assets=["./index.html","./"+manifest_name,*("./"+n for n in icons.values())]
 (dst/"sw.js").write_text(template.replace("__REVISION__",rev).replace("__ASSETS__",json.dumps(assets)),encoding="utf-8")
 shutil.copyfile(src/"jsQR-LICENSE.txt",dst/"jsQR-LICENSE.txt")
+shutil.copyfile(src/"Roboto-LICENSE.txt",dst/"Roboto-LICENSE.txt")
 print("Coherent Share release",rev)

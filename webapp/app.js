@@ -1,5 +1,23 @@
 'use strict';
 const $=id=>document.getElementById(id);
+const themeKey='mdo-share-theme';
+const validTheme=v=>['auto','light','dark'].includes(v)?v:null;
+const darkMedia=matchMedia('(prefers-color-scheme: dark)');
+function storedTheme(){try{return validTheme(localStorage.getItem(themeKey))}catch{return null}}
+let themeChoice=null || storedTheme() || 'auto';
+function applyTheme(next,save=false){
+  themeChoice=validTheme(next)||'auto';
+  const actual=themeChoice==='auto'?(darkMedia.matches?'dark':'light'):themeChoice;
+  document.documentElement.dataset.theme=actual;
+  document.querySelector('meta[name="theme-color"]').content=actual==='dark'?'#0C201A':'#F3F7F4';
+  document.querySelectorAll('[data-choice]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.choice===themeChoice)));
+  if(save)try{localStorage.setItem(themeKey,themeChoice)}catch{}
+}
+document.querySelectorAll('[data-choice]').forEach(btn=>btn.addEventListener('click',()=>applyTheme(btn.dataset.choice,true)));
+const onThemeChange=()=>{if(themeChoice==='auto')applyTheme('auto')};
+if(darkMedia.addEventListener)darkMedia.addEventListener('change',onThemeChange);else darkMedia.addListener(onThemeChange);
+applyTheme(themeChoice);
+
 let stream=null,raf=0,opening=false,mode='send';
 function localSession(raw){
   try{
@@ -21,7 +39,8 @@ function openSession(raw){
   stop();opening=true;
   // Top-level navigation is intentional: HTTPS cannot reliably fetch an HTTP LAN endpoint.
   // Never send the link or token to the hosting service or save it in persistent storage.
-  window.location.assign(u+'#'+mode);return true;
+  const dest=new URL(u);dest.searchParams.set('theme',themeChoice);dest.hash=mode;
+  window.location.assign(dest.href);return true;
 }
 async function scan(){
   stop();opening=false;message('');

@@ -27,3 +27,6 @@ Miniature locali per immagini, PDF e video; PDF sfogliabili all'interno di Share
 
 ## Launcher icon — Share identity
 New native launcher resource with emerald background and bidirectional arrows; adaptive and themed icon variants, round launcher reference, identical artwork in the Android Home header and generated PWA icons. PWA offline cache bumped to v4. Existing iPhone Home shortcuts may require removal and re-add to refresh the OS-cached icon. Android application ID, signing and transfer logic unchanged.
+
+## Unified appearance
+Android saves Automatico / Chiaro / Scuro in app settings. Green/sage light palette and shared Roboto typography with the PWA and local transfer portal. Native dark palette unchanged. Browser choice passes via a nonsecret query parameter; file transfer and authentication protocol unchanged. Separate devices retain independent preferences.

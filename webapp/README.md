@@ -12,3 +12,6 @@ Both browser surfaces now use the exact current Android dark and light color tok
 
 ## Atomic web releases (cache fix)
 Deploy a single HTML shell containing the matching CSS and scanner/application scripts (CSP hashes), fingerprinted manifest/icons and a release-specific service worker cache. Online navigation is network-first and offline launch uses only the matching shell. Regression test renders dark/light mobile layouts, checks geometry and navigation, and reopens offline. Old cached service workers may need one online navigation to a fresh query URL, e.g. /Share/?v=6. Existing QR and local transfer protocol unchanged. No native device discovery or history sync implied.
+
+## Unified appearance
+Automatic, light and dark choices, saved in the web launcher; light uses sage/emerald rather than blue. The web launcher passes the chosen theme as a query parameter to the local Android portal, which can independently override it for that session. All three surfaces use static Roboto from upstream v2.138; font bytes are embedded in CSS and native resources at build time with the upstream license. No external runtime font requests. Theme preferences on separate devices are independent; iOS/browser chrome is OS-controlled. Browser CI checks forced theme persistence and automatic switching.

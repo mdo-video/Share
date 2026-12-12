@@ -58,7 +58,10 @@ class MainActivity:ComponentActivity(){
         Engine.start(applicationContext)
         handleShare(intent)
         setContent{
-            val dark=isSystemInDarkTheme()
+            val appearance=getSharedPreferences("share_appearance",android.content.Context.MODE_PRIVATE)
+            var themeMode by remember{mutableStateOf(appearance.getString("theme","auto")?.takeIf{it in listOf("auto","light","dark")} ?: "auto")}
+            val systemDark=isSystemInDarkTheme()
+            val dark=when(themeMode){"dark"->true;"light"->false;else->systemDark}
             val cs=if(dark)darkColorScheme(
                 primary=Color(0xFF79E5BC),onPrimary=Color(0xFF093C2C),primaryContainer=Color(0xFF214D3D),onPrimaryContainer=Color(0xFFBDF5DC),
                 background=Color(0xFF0C201A),surface=Color(0xFF19332A),surfaceContainer=Color(0xFF19332A),
@@ -66,19 +69,19 @@ class MainActivity:ComponentActivity(){
                 surfaceVariant=Color(0xFF263E35),outline=Color(0xFF829D90),
                 onSurface=Color(0xFFF0F7F2),onBackground=Color(0xFFF0F7F2),onSurfaceVariant=Color(0xFFB1C9BD),outlineVariant=Color(0xFF365447)
             )else lightColorScheme(
-                primary=Color(0xFF365DA9),onPrimary=Color.White,primaryContainer=Color(0xFFBDF5DC),onPrimaryContainer=Color(0xFF122952),
-                background=Color(0xFFF3F6FB),surface=Color.White,surfaceContainer=Color.White,
-                surfaceContainerLowest=Color.White,surfaceContainerLow=Color(0xFFF0F4FA),surfaceContainerHigh=Color(0xFFE6EDF7),surfaceContainerHighest=Color(0xFFDCE6F3),
-                surfaceVariant=Color(0xFFE6EDF7),outline=Color(0xFF71829A),
-                onSurface=Color(0xFF182537),onBackground=Color(0xFF182537),onSurfaceVariant=Color(0xFF506179),outlineVariant=Color(0xFFD0DAE9)
+                primary=Color(0xFF246B50),onPrimary=Color.White,primaryContainer=Color(0xFFD5EDDF),onPrimaryContainer=Color(0xFF174936),
+                background=Color(0xFFF3F7F4),surface=Color.White,surfaceContainer=Color.White,
+                surfaceContainerLowest=Color.White,surfaceContainerLow=Color(0xFFEDF3EF),surfaceContainerHigh=Color(0xFFE3EEE7),surfaceContainerHighest=Color(0xFFD6E8DD),
+                surfaceVariant=Color(0xFFE3EEE7),outline=Color(0xFF71887A),
+                onSurface=Color(0xFF18372A),onBackground=Color(0xFF18372A),onSurfaceVariant=Color(0xFF506B5C),outlineVariant=Color(0xFFC9DCD0)
             )
             SideEffect{
                 val transparent=android.graphics.Color.TRANSPARENT
                 enableEdgeToEdge(statusBarStyle=if(dark)SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent,transparent),
                     navigationBarStyle=if(dark)SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent,transparent))
             }
-            MaterialTheme(colorScheme=cs,shapes=Shapes(large=RoundedCornerShape(20.dp),extraLarge=RoundedCornerShape(28.dp))){
-                Surface(Modifier.fillMaxSize(),color=cs.background,contentColor=cs.onBackground){ShareApp()}
+            MaterialTheme(colorScheme=cs,typography=shareTypography(),shapes=Shapes(large=RoundedCornerShape(20.dp),extraLarge=RoundedCornerShape(28.dp))){
+                Surface(Modifier.fillMaxSize(),color=cs.background,contentColor=cs.onBackground){ShareApp(themeMode){mode->themeMode=mode;appearance.edit().putString("theme",mode).apply()}}
             }
         }
     }
@@ -108,7 +111,7 @@ class MainActivity:ComponentActivity(){
 }
 
 @Composable
-private fun ShareApp(){
+private fun ShareApp(themeMode:String,changeTheme:(String)->Unit){
     val ctx=LocalContext.current
     val cs=MaterialTheme.colorScheme
     val scope=rememberCoroutineScope()
@@ -244,6 +247,7 @@ private fun ShareApp(){
                 }
                 else->Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     Text("Impostazioni",style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)
+                    ShareAppearance(themeMode,changeTheme)
                     FluidEngine.Panel(Modifier.fillMaxWidth(),radius=20.dp){
                         Column(Modifier.fillMaxWidth().padding(16.dp)){
                             Text("Identità dispositivo",fontWeight=FontWeight.Bold)
@@ -360,8 +364,8 @@ private fun fmt(b:Long):String=when{
     val cs=MaterialTheme.colorScheme
     val dark=cs.background.luminance()<.4f
     val shape=RoundedCornerShape(24.dp)
-    val upper=if(dark){if(send)Color(0xFF176846) else Color(0xFF235456)}else if(send)Color(0xFFD8EEFF) else Color(0xFFDDE4FF)
-    val lower=if(dark){if(send)Color(0xFF163C2C) else Color(0xFF183B3D)}else if(send)Color(0xFFBFDEFA) else Color(0xFFCCD9F9)
+    val upper=if(dark){if(send)Color(0xFF176846) else Color(0xFF235456)}else if(send)Color(0xFFD9F0E2) else Color(0xFFDCEFED)
+    val lower=if(dark){if(send)Color(0xFF163C2C) else Color(0xFF183B3D)}else if(send)Color(0xFFC2E5D0) else Color(0xFFC9E4DF)
     Box(modifier.clip(shape).background(Brush.linearGradient(listOf(upper,lower)))
         .border(1.dp,Brush.linearGradient(listOf(lerp(upper,cs.primary,.38f),lower)),shape)
         .clickable(onClick=onClick)){

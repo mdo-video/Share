@@ -53,8 +53,22 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript','
     await context.setOffline(false);
     await page.locator('#backHome').click();
     await page.emulateMedia({colorScheme:'light'});
-    assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(243, 246, 251)');
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(243, 247, 244)');
+    await page.evaluate(()=>document.fonts.ready);
+    assert.ok(await page.evaluate(()=>document.fonts.check('16px ShareRoboto')));
     await page.screenshot({path:'web-check/home-light.png'});
+    await page.locator('#navSettings').click();
+    await page.locator('[data-choice=dark]').click();
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(12, 32, 26)');
+    await page.reload();
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(12, 32, 26)');
+    await page.locator('#navSettings').click();
+    assert.equal(await page.locator('[data-choice=dark]').getAttribute('aria-pressed'),'true');
+    await page.locator('[data-choice=light]').click();
+    await page.emulateMedia({colorScheme:'dark'});
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(243, 247, 244)');
+    await page.locator('[data-choice=auto]').click();
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(12, 32, 26)');
     assert.deepEqual(errors,[]);
     console.log('Share rendered palette, layout, navigation and offline shell verified.');
   }finally{await browser.close();server.close()}

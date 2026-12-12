@@ -27,6 +27,9 @@ jobs:
         run: |
           unzip -q MDOShare.zip
           cp -a source/. MDOShare/
+          curl -fL --retry 3 https://github.com/googlefonts/roboto-2/releases/download/v2.138/roboto-unhinted.zip -o /tmp/share-roboto.zip
+          curl -fL --retry 3 https://raw.githubusercontent.com/googlefonts/roboto-2/v2.138/LICENSE -o /tmp/share-roboto-license.txt
+          python3 tools/prepare_typography.py /tmp/share-roboto.zip /tmp/share-roboto-license.txt android
       - name: Verify canonical Fluid source
         run: |
           curl --fail --location --silent --show-error --retry 2 "https://raw.githubusercontent.com/mdo-video/Acqua/616e179685d9d47cb42f95225c1f683db69587b7/design-system/compose/com/mdovideo/fluid/FluidEngine.kt" -o /tmp/FluidEngine.kt

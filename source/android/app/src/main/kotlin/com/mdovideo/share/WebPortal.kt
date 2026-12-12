@@ -114,7 +114,7 @@ internal object WebPortal {
     private fun headers(out:OutputStream,status:String,type:String,length:Long,extra:String=""){
         val h="HTTP/1.1 "+status+"\r\nContent-Type: "+type+"\r\nContent-Length: "+length+
             "\r\nConnection: close\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n"+
-            "X-Frame-Options: DENY\r\nContent-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'\r\n"+extra+"\r\n"
+            "X-Frame-Options: DENY\r\nContent-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src blob: data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'\r\n"+extra+"\r\n"
         out.write(h.toByteArray(StandardCharsets.US_ASCII))
     }
     private fun respond(out:OutputStream,status:String,body:String,type:String="text/plain; charset=utf-8",head:Boolean=false){
