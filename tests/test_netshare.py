@@ -30,6 +30,7 @@ class ProtocolTest(unittest.TestCase):
                 with raw:
                     raw.settimeout(8)
                     with self.server.wrap_socket(raw,server_side=True) as s:
+                        n.line(s,"READY")
                         server_fn(s)
             except BaseException as e:
                 errors.append(e)
@@ -42,6 +43,7 @@ class ProtocolTest(unittest.TestCase):
                 raw.settimeout(8)
                 with self.client.wrap_socket(raw,server_hostname=None) as s:
                     self.assertEqual(n.fingerprint(s.getpeercert(binary_form=True)),self.fp)
+                    self.assertEqual(n.read_line(s,100),"READY")
                     client_fn(s)
         finally:
             t.join(12)
@@ -86,20 +88,25 @@ class ProtocolTest(unittest.TestCase):
         def server(s):
             with self.assertRaises(ValueError):
                 n.receive_file(s,directory,{"name":"bad.txt","size":3})
+            n.line(s,"REJECTED")
         def client(s):
             s.sendall(b"bad")
             n.line(s,"0"*64)
+            self.assertEqual(n.read_line(s,100),"REJECTED")
         self.pair(server,client)
         self.assertEqual(list(directory.iterdir()),[])
 
     def test_truncated_cleans_partial(self):
         directory=self.root/"received"
         directory.mkdir()
+        received = threading.Event()
         def server(s):
             with self.assertRaises((EOFError, OSError)):
-                n.receive_file(s,directory,{"name":"bad.txt","size":20})
+                n.receive_file(s,directory,{"name":"bad.txt","size":20},lambda done: received.set() if done==3 else None)
         def client(s):
             s.sendall(b"abc")
+            self.assertTrue(received.wait(5),"Receiver must read partial payload before disconnect")
+            s.shutdown(socket.SHUT_WR)
         self.pair(server,client)
         self.assertEqual(list(directory.iterdir()),[])
 
