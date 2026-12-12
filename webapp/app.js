@@ -81,7 +81,9 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
 if(matchMedia('(display-mode: standalone)').matches||navigator.standalone===true)$('install').hidden=true;
 if('serviceWorker'in navigator){
  let reloading=false;
+ let hadController=!!navigator.serviceWorker.controller;
  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+   if(!hadController){hadController=true;return} // First install already displays the current shell.
    // Do not interrupt the QR scanner or a navigation to the local transfer portal.
    if(!reloading&&!opening&&!stream&&!$('connect').hidden){message('Aggiornamento disponibile: torna alla Home per riaprire Share.');return}
    if(!reloading&&!opening&&!stream){reloading=true;window.location.reload()}
