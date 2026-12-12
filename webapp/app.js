@@ -79,4 +79,12 @@ $('link').addEventListener('keydown',e=>{if(e.key==='Enter')openSession($('link'
 window.addEventListener('pagehide',stop);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
 if(matchMedia('(display-mode: standalone)').matches||navigator.standalone===true)$('install').hidden=true;
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>message('Cache offline non disponibile: apri Share con Internet almeno una volta.'));
+if('serviceWorker'in navigator){
+ let reloading=false;
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{
+   // Do not interrupt the QR scanner or a navigation to the local transfer portal.
+   if(!reloading&&!opening&&!stream&&!$('connect').hidden){message('Aggiornamento disponibile: torna alla Home per riaprire Share.');return}
+   if(!reloading&&!opening&&!stream){reloading=true;window.location.reload()}
+ });
+ navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{if(navigator.onLine)reg.update().catch(()=>{})}).catch(()=>message('Cache offline non disponibile: apri Share con Internet almeno una volta.'));
+}

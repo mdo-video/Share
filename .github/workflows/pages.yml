@@ -36,10 +36,21 @@ jobs:
           python -c "from pathlib import Path; s=Path('source/android/app/src/main/assets/web_share.html').read_text(); Path('/tmp/share-portal.js').write_text(s.split('<script>')[1].split('</script>')[0])"
           node --check /tmp/share-portal.js
           python -m json.tool webapp/manifest.webmanifest >/dev/null
-          rm webapp/make_icons.py
+          python webapp/build_release.py
+          node --check web-dist/sw.js
+      - name: Browser layout and offline regression
+        run: |
+          npm install --prefix /tmp/share-browser --ignore-scripts --no-audit --no-fund playwright@1.52.0
+          /tmp/share-browser/node_modules/.bin/playwright install --with-deps chromium
+          NODE_PATH=/tmp/share-browser/node_modules node webapp/test_release.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Share-web-screenshots
+          path: web-check/
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: webapp
+          path: web-dist
   deploy:
     needs: build
     runs-on: ubuntu-latest

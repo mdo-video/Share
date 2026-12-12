@@ -9,3 +9,6 @@ Android uses compact header, green dark palette, two tinted action surfaces, out
 
 ## Web/APK visual parity
 Both browser surfaces now use the exact current Android dark and light color tokens, the same header artwork, action tiles and bottom navigation geometry. PWA shows actual connection guidance (not fake automatic discovery). Local portal includes Home, session-only history (confirmed uploads and downloads initiated, not claimed completed), settings, image previews for selected files and live connection status. The HTTPS launcher cannot read the Android HTTP origin history or native history; no synchronization is claimed. Native protocol unchanged. Cache v5. Visual testing on iPhone still required.
+
+## Atomic web releases (cache fix)
+Deploy a single HTML shell containing the matching CSS and scanner/application scripts (CSP hashes), fingerprinted manifest/icons and a release-specific service worker cache. Online navigation is network-first and offline launch uses only the matching shell. Regression test renders dark/light mobile layouts, checks geometry and navigation, and reopens offline. Old cached service workers may need one online navigation to a fresh query URL, e.g. /Share/?v=6. Existing QR and local transfer protocol unchanged. No native device discovery or history sync implied.
