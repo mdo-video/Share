@@ -33,7 +33,7 @@ jobs:
           cmp /tmp/FluidEngine.kt MDOShare/android/app/src/main/kotlin/com/mdovideo/fluid/FluidEngine.kt
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36"
       - name: Compile signed Android APK
-        run: gradle -p MDOShare/android assembleRelease --no-daemon
+        run: gradle -p MDOShare/android testDebugUnitTest assembleRelease --no-daemon
       - run: cp MDOShare/android/app/build/outputs/apk/release/app-release.apk MDOShare.apk
       - name: Verify original APK identity and signature
         env:

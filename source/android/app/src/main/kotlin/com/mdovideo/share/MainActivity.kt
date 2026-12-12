@@ -70,6 +70,7 @@ class MainActivity:ComponentActivity(){
     }
     override fun onStart(){super.onStart();Engine.updateForeground(true)}
     override fun onStop(){Engine.updateForeground(false);super.onStop()}
+    override fun onDestroy(){if(isFinishing)WebPortal.closeSession();super.onDestroy()}
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);handleShare(intent)}
     @Suppress("DEPRECATION")
     private fun handleShare(i:Intent?){
@@ -178,6 +179,7 @@ private fun ShareApp(){
                             }
                         }
                     }
+                    item{WebShareCard(sharedUris){sharedUris=emptyList()}}
                     if(sharedUris.isNotEmpty())item{
                         FluidEngine.Panel(Modifier.fillMaxWidth(),radius=18.dp){
                             Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){
@@ -272,6 +274,7 @@ private fun ShareApp(){
             }
         }
     }
+    WebIncomingDialog()
     if(ipDialog)AlertDialog(onDismissRequest={ipDialog=false},title={Text("Collega dispositivo")},text={
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text("Inserisci l'indirizzo IPv4 mostrato sull'altro dispositivo. Deve avere Share aperto e visibile.")
