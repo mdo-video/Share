@@ -26,7 +26,8 @@ let themeChoice=validTheme(new URLSearchParams(location.search).get('theme')) ||
 function applyTheme(next,save=false){
   themeChoice=validTheme(next)||'auto';
   const actual=themeChoice==='auto'?(darkMedia.matches?'dark':'light'):themeChoice;
-  document.documentElement.dataset.theme=actual;
+  // Let CSS media queries switch the palette immediately in automatic mode.
+  document.documentElement.dataset.theme=themeChoice;
   document.querySelector('meta[name="theme-color"]').content=actual==='dark'?'#0C201A':'#F3F7F4';
   document.querySelectorAll('[data-choice]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.choice===themeChoice)));
   if(save){try{localStorage.setItem(themeKey,themeChoice)}catch{};const u=new URL(location.href);u.searchParams.set('theme',themeChoice);history.replaceState(null,'',u.href)}
