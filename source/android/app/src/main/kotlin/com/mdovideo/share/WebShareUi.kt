@@ -243,18 +243,7 @@ import com.mdovideo.fluid.FluidEngine
                     }
                     items(WebPortal.files,key={it.id}){f->
                         FluidEngine.Panel(Modifier.fillMaxWidth(),radius=18.dp){
-                            Row(Modifier.fillMaxWidth().padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                                WebIcon(when(f.name.substringAfterLast('.',"").lowercase()){
-                                    "jpg","jpeg","png","heic","webp"->Icons.Default.Image
-                                    "mov","mp4","mkv","avi"->Icons.Default.Movie
-                                    else->Icons.Default.Description
-                                },42)
-                                Column(Modifier.weight(1f)){
-                                    Text(f.name,fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis)
-                                    Text(webSize(f.size)+" · Disponibile in Safari",style=MaterialTheme.typography.labelSmall,color=cs.onSurfaceVariant)
-                                }
-                                IconButton(onClick={WebPortal.removeFile(f.id)}){Icon(Icons.Default.Close,"Rimuovi",tint=cs.onSurfaceVariant)}
-                            }
+                            FilePreviewRow(PreviewFile(f.uri,f.name,f.size),"Disponibile in Safari"){WebPortal.removeFile(f.id)}
                         }
                     }
                     if(WebPortal.transferred.isNotBlank())item{StatusLine(WebPortal.transferred,Icons.Default.CheckCircle)}

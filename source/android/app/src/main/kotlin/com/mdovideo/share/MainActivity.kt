@@ -191,12 +191,16 @@ private fun ShareApp(){
                     item{WebShareEntry{webPage=true}}
                     if(sharedUris.isNotEmpty())item{
                         FluidEngine.Panel(Modifier.fillMaxWidth(),radius=18.dp){
-                            Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){
-                                Column(Modifier.weight(1f)){
-                                    Text("${sharedUris.size} file pronti",fontWeight=FontWeight.Bold)
-                                    Text("Tocca un dispositivo qui sotto",color=cs.onSurfaceVariant)
+                            Column(Modifier.fillMaxWidth().padding(vertical=6.dp)){
+                                Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
+                                    Column(Modifier.weight(1f)){
+                                        Text("${sharedUris.size} file pronti",fontWeight=FontWeight.Bold)
+                                        Text("Scegli un destinatario",color=cs.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
+                                    }
+                                    TextButton(onClick={sharedUris=emptyList()}){Text("Svuota")}
                                 }
-                                TextButton(onClick={sharedUris=emptyList()}){Text("Rimuovi")}
+                                sharedUris.take(5).forEach{uri->key(uri){UriPreviewRow(uri){sharedUris=sharedUris.filterNot{it==uri}}}}
+                                if(sharedUris.size>5)Text("+"+(sharedUris.size-5)+" altri file selezionati",modifier=Modifier.padding(12.dp),color=cs.onSurfaceVariant)
                             }
                         }
                     }
@@ -330,14 +334,7 @@ private fun fmt(b:Long):String=when{
             if(t.state=="In corso")FluidEngine.Meter(p,Modifier.fillMaxWidth())
             if(t.error.isNotBlank())Text(t.error,color=cs.error,style=MaterialTheme.typography.bodySmall)
             if(t.files.isNotEmpty()){
-                t.files.forEachIndexed{i,raw->
-                    TextButton(onClick={
-                        try{
-                            val uri=Uri.parse(raw);val type=ctx.contentResolver.getType(uri) ?: "*/*"
-                            ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri,type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                        }catch(e:Exception){android.widget.Toast.makeText(ctx,"Nessuna app per aprire il file",android.widget.Toast.LENGTH_SHORT).show()}
-                    }){Text(if(t.files.size==1)"Apri file ricevuto" else "Apri file "+(i+1))}
-                }
+                t.files.forEach{raw->key(raw){UriPreviewRow(Uri.parse(raw),"Ricevuto")}}
             }
         }
     }

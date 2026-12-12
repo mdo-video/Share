@@ -21,3 +21,6 @@ Android può creare una rete temporanea tramite LocalOnlyHotspot (API 26+), prot
 
 ## 2.0.10 — Interfaccia iPhone
 Schermata dedicata, QR a passaggi, rilevamento apertura del browser tramite richiesta autorizzata dei file, lista file inline con icone e dimensioni, palette completa per dialoghi e navigazione. Non mostra la lista dispositivi Android durante l'abbinamento. Il protocollo HTTP e la modalità hotspot restano invariati. Il segnale Safari raggiunto indica un accesso precedente alla sessione, non la presenza in tempo reale. Da verificare su dispositivi reali.
+
+## 2.0.11 — Anteprime file Android
+Miniature locali per immagini, PDF e video; PDF sfogliabili all'interno di Share, foto in anteprima grande, fotogramma video e riproduzione tramite app compatibile. Anteprime in selezione, sessione iPhone e cronologia ricevuti. Decodifica fuori dal thread UI, cache miniature limitata, dimensioni bitmap limitate. File non leggibili o non supportati mantengono icona e apertura esterna. Non trasferisce miniature via rete, non apre automaticamente allegati. Anteprima Safari non ancora inclusa. Test su dispositivo necessari.
