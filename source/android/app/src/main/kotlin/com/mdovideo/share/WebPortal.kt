@@ -76,7 +76,7 @@ internal object WebPortal {
                 catch(_:RejectedExecutionException){s.sockets.remove(c);c.close()}
             }
         }catch(_:Exception){}
-        finally{synchronized(this){if(session===s){closeSession();error="Sessione web terminata. Avviane una nuova."}}}
+        finally{synchronized(this){if(session===s){closeSession();error="Sessione web terminata. Avviane una nuova.";android.os.Handler(android.os.Looper.getMainLooper()).post{if(DirectHotspot.active && url.isEmpty())DirectHotspot.stop("Sessione diretta terminata.")}}}}
     }
     fun addFiles(ctx:Context,uris:List<Uri>){
         val s=session ?: return

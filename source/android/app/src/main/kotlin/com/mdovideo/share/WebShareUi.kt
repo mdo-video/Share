@@ -1,5 +1,9 @@
 package com.mdovideo.share
 
+import android.Manifest
+import android.os.Build
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import android.app.Activity
 import android.graphics.Bitmap
 import android.view.WindowManager
@@ -35,6 +39,12 @@ import com.mdovideo.fluid.FluidEngine
     val cs=MaterialTheme.colorScheme
     val clipboard=LocalClipboardManager.current
     var choose by remember{mutableStateOf(false)}
+    var directConfirm by remember{mutableStateOf(false)}
+    var joinStep by remember(DirectHotspot.ssid){mutableStateOf(true)}
+    val wifiPermission=if(Build.VERSION.SDK_INT>=33)Manifest.permission.NEARBY_WIFI_DEVICES else Manifest.permission.ACCESS_FINE_LOCATION
+    val wifiRequest=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
+        if(granted)DirectHotspot.start(ctx)else DirectHotspot.stop("Consenti l’accesso ai dispositivi Wi-Fi vicini per creare la rete temporanea.")
+    }
     var showFiles by remember{mutableStateOf(false)}
     var options by remember{mutableStateOf(emptyList<String>())}
     var selected by remember{mutableStateOf("")}
@@ -57,24 +67,49 @@ import com.mdovideo.fluid.FluidEngine
                 }
             }
             if(link.isEmpty()){
-                Text("Collega iPhone e Android alla stessa rete Wi-Fi o hotspot.",color=cs.onSurfaceVariant)
+                if(DirectHotspot.starting){
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text("Creazione rete Wi-Fi temporanea…")
+                    TextButton(onClick={DirectHotspot.stop()}){Text("Annulla")}
+                }else if(DirectHotspot.active){
+                    Text("Rete temporanea: "+DirectHotspot.ssid,fontWeight=FontWeight.Bold)
+                    DirectHotspot.candidates.forEach{ip->OutlinedButton(onClick={DirectHotspot.select(ctx,ip)},modifier=Modifier.fillMaxWidth()){Text(ip)}}
+                    TextButton(onClick={DirectHotspot.stop()}){Text("Termina rete")}
+                }else{
+                    Text("Nessun router? Crea una rete privata direttamente dal telefono.",color=cs.onSurfaceVariant)
+                    Button(onClick={directConfirm=true},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Connessione diretta")}
+                }
                 OutlinedButton(onClick={
                     options=WebPortal.addresses()
                     selected=options.firstOrNull() ?: ""
                     choose=true
-                },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Avvia Web Share")}
+                },enabled=!DirectHotspot.starting&&!DirectHotspot.active,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("Usa una rete Wi-Fi esistente")}
             }else{
-                val qr=remember(link){
-                    val matrix=QRCodeWriter().encode(link,BarcodeFormat.QR_CODE,420,420)
+                if(DirectHotspot.active){
+                    Text(if(joinStep)"1 · Collega l’iPhone alla rete privata" else "2 · Apri Share in Safari",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+                    if(joinStep){
+                        Text("Scansiona il primo QR e conferma l’accesso alla rete. Se iPhone segnala che manca Internet, resta collegato.",color=cs.onSurfaceVariant)
+                        Text(DirectHotspot.ssid,fontWeight=FontWeight.Bold)
+                        SelectionContainer{Text("Password: "+DirectHotspot.password,style=MaterialTheme.typography.bodySmall)}
+                    }
+                }
+                val qrPayload=if(DirectHotspot.active&&joinStep)DirectHotspot.wifiQr else link
+                val qr=remember(qrPayload){
+                    val matrix=QRCodeWriter().encode(qrPayload,BarcodeFormat.QR_CODE,420,420)
                     val pixels=IntArray(matrix.width*matrix.height){i->if(matrix[i%matrix.width,i/matrix.width])android.graphics.Color.BLACK else android.graphics.Color.WHITE}
                     Bitmap.createBitmap(pixels,matrix.width,matrix.height,Bitmap.Config.ARGB_8888).asImageBitmap()
                 }
-                Image(qr,contentDescription="QR code per aprire Share su iPhone",modifier=Modifier.size(184.dp).align(Alignment.CenterHorizontally).background(Color.White,RoundedCornerShape(8.dp)))
-                Text("Scansiona il QR con la fotocamera dell'iPhone e apri Safari.",color=cs.onSurfaceVariant)
-                SelectionContainer{Text(link,style=MaterialTheme.typography.bodySmall,color=cs.primary)}
+                Image(qr,contentDescription=if(DirectHotspot.active&&joinStep)"QR code per collegare iPhone alla rete Wi-Fi" else "QR code per aprire Share su iPhone",modifier=Modifier.size(184.dp).align(Alignment.CenterHorizontally).background(Color.White,RoundedCornerShape(8.dp)))
+                if(DirectHotspot.active&&joinStep){
+                    Button(onClick={joinStep=false},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("iPhone collegato · Avanti")}
+                }else{
+                    Text("Scansiona il QR con la fotocamera dell'iPhone e apri Safari.",color=cs.onSurfaceVariant)
+                    SelectionContainer{Text(link,style=MaterialTheme.typography.bodySmall,color=cs.primary)}
+                    if(DirectHotspot.active)TextButton(onClick={joinStep=true}){Text("Mostra QR della rete")}
+                }
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    OutlinedButton(onClick={clipboard.setText(AnnotatedString(link))},modifier=Modifier.weight(1f)){Text("Copia link")}
-                    OutlinedButton(onClick={WebPortal.closeSession()},modifier=Modifier.weight(1f)){Text("Termina")}
+                    OutlinedButton(enabled=!DirectHotspot.active||!joinStep,onClick={clipboard.setText(AnnotatedString(link))},modifier=Modifier.weight(1f)){Text("Copia link")}
+                    OutlinedButton(onClick={DirectHotspot.stop()},modifier=Modifier.weight(1f)){Text("Termina")}
                 }
                 Text("File da inviare all'iPhone",fontWeight=FontWeight.Bold)
                 Button(enabled=!WebPortal.busy,onClick={picker.launch("*/*")},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
@@ -87,9 +122,16 @@ import com.mdovideo.fluid.FluidEngine
                 if(WebPortal.transferred.isNotBlank())Text(WebPortal.transferred,color=cs.primary,style=MaterialTheme.typography.bodySmall)
                 Text("Mantieni Share aperta. Sessione valida 30 minuti. Connessione HTTP non cifrata: solo reti private fidate.",style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
             }
+            if(DirectHotspot.error.isNotBlank())Text(DirectHotspot.error,color=cs.error,style=MaterialTheme.typography.bodySmall)
             if(WebPortal.error.isNotBlank())Text(WebPortal.error,color=cs.error,style=MaterialTheme.typography.bodySmall)
         }
     }
+    if(directConfirm)AlertDialog(onDismissRequest={directConfirm=false},title={Text("Connessione diretta")},text={
+        Text("Android crea una rete Wi-Fi temporanea protetta da password, senza Internet o consumo di dati mobili. Scansiona due QR sull’iPhone: uno per unirti alla rete, uno per aprire Safari. Potresti perdere temporaneamente la connessione Wi-Fi precedente. Il portale HTTP non usa TLS: non condividere QR o password.")
+    },confirmButton={Button(onClick={
+        directConfirm=false
+        if(ContextCompat.checkSelfPermission(ctx,wifiPermission)==PackageManager.PERMISSION_GRANTED)DirectHotspot.start(ctx)else wifiRequest.launch(wifiPermission)
+    }){Text("Crea rete")}},dismissButton={TextButton(onClick={directConfirm=false}){Text("Annulla")}})
     if(choose)AlertDialog(onDismissRequest={choose=false},title={Text("Avvia Web Share")},text={
         Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text("Il browser può accedere solo ai file che selezioni e ogni invio verso Android richiede conferma.")

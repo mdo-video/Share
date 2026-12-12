@@ -70,7 +70,7 @@ class MainActivity:ComponentActivity(){
     }
     override fun onStart(){super.onStart();Engine.updateForeground(true)}
     override fun onStop(){Engine.updateForeground(false);super.onStop()}
-    override fun onDestroy(){if(isFinishing)WebPortal.closeSession();super.onDestroy()}
+    override fun onDestroy(){if(isFinishing)DirectHotspot.stop();super.onDestroy()}
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);handleShare(intent)}
     @Suppress("DEPRECATION")
     private fun handleShare(i:Intent?){
