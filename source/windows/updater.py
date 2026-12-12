@@ -12,8 +12,6 @@ ASSET = "MDOShare.exe"
 
 def _headers(accept):
     h = {"Accept": accept}
-    if _version.TOKEN:
-        h["Authorization"] = f"Bearer {_version.TOKEN}"
     return h
 
 
@@ -37,7 +35,7 @@ def check():
             return None
         for a in j["assets"]:
             if a["name"] == ASSET:
-                return {"version": j["tag_name"].lstrip("v"), "url": a["url"]}
+                return {"version": j["tag_name"].lstrip("v"), "url": a["browser_download_url"]}
     except Exception:
         return None
     return None

@@ -1,263 +1,357 @@
-import math
+import os
+import queue
 import threading
 import time
-from tkinter import filedialog
-
+from tkinter import filedialog, messagebox
 import customtkinter as ctk
-import tkinter as tk
-
+from tkinterdnd2 import DND_FILES, TkinterDnD
 import _version
 import updater
-from netshare import Engine
+from netshare import Engine, addresses, downloads_dir, ACTIVE
 
-BG, SIDE, SURF, SURF2 = "#0E0F14", "#12131A", "#181A22", "#232634"
-ACC, ACC2, MUTED, TRACK = "#6B4EFF", "#A78BFF", "#9AA0B4", "#2A2D3C"
-
-
-def mix(c1, c2, a):
-    p = lambda c: [int(c[i:i + 2], 16) for i in (1, 3, 5)]
-    r = [round(x * a + y * (1 - a)) for x, y in zip(p(c1), p(c2))]
-    return "#%02x%02x%02x" % tuple(r)
+BG,SURF,SURF2,LINE="#101722","#1A2434","#25364B","#37485F"
+TEXT,MUTED,ACC,INK="#EDF2FC","#B4C0D4","#AFC7FF","#142C56"
 
 
 def fmt(b):
-    if b >= 1 << 30:
-        return f"{b / (1 << 30):.1f} GB".replace(".", ",")
-    if b >= 1 << 20:
-        return f"{b / (1 << 20):.1f} MB".replace(".", ",")
-    return f"{b // 1024} KB"
+    for n,label in [(1<<30,"GB"),(1<<20,"MB"),(1<<10,"KB")]:
+        if b>=n:
+            return f"{b/n:.1f} {label}".replace(".",",")
+    return f"{b} B"
 
 
-class App(ctk.CTk):
+class App(ctk.CTk,TkinterDnD.DnDWrapper):
     def __init__(self):
         super().__init__()
         ctk.set_appearance_mode("dark")
         self.title("MDO Share")
-        self.geometry("1040x640")
-        self.minsize(900, 560)
+        self.geometry("1080x700")
+        self.minsize(720,520)
         self.configure(fg_color=BG)
-        self.grid_columnconfigure(1, weight=1)
-        self.grid_rowconfigure(0, weight=1)
-        self.info = None
-        self.hit, self.cards = [], {}
-        self.pages, self.navbtns = {}, {}
-        self._sidebar()
-        self.main = ctk.CTkFrame(self, fg_color=BG)
-        self.main.grid(row=0, column=1, sticky="nsew", padx=32, pady=28)
-        self.main.grid_columnconfigure(0, weight=1)
-        self.main.grid_rowconfigure(1, weight=1)
-        self._banner()
-        self._home()
-        self._history()
-        self._settings()
-        self.show("Home")
-        self.engine = Engine(lambda: self.after(0, self.refresh), self.ask_accept)
-        self.engine.start()
-        self._tick()
-        self.check_update(silent=True)
-
-    # ---- layout ----
-    def _sidebar(self):
-        side = ctk.CTkFrame(self, fg_color=SIDE, corner_radius=0, width=200)
-        side.grid(row=0, column=0, sticky="nsw")
+        self.events=queue.Queue()
+        self.pending=[]
+        self.page="Home"
+        self.last_peers=None
+        self.last_transfers=None
+        self.info=None
+        self.cards={}
+        self.engine=Engine(lambda:self.events.put(("refresh",None)),self.ask_accept)
+        self.grid_columnconfigure(1,weight=1)
+        self.grid_rowconfigure(0,weight=1)
+        side=ctk.CTkFrame(self,fg_color=SURF,corner_radius=0,width=190)
+        side.grid(row=0,column=0,sticky="nsew")
         side.grid_propagate(False)
-        ctk.CTkLabel(side, text="MDO Share", font=ctk.CTkFont(size=20, weight="bold")).pack(
-            anchor="w", padx=24, pady=(28, 20))
-        for name in ("Home", "Cronologia", "Impostazioni"):
-            b = ctk.CTkButton(side, text=name, height=44, corner_radius=16, anchor="w",
-                              fg_color="transparent", hover_color=SURF2, text_color=MUTED,
-                              command=lambda n=name: self.show(n))
-            b.pack(fill="x", padx=14, pady=3)
-            self.navbtns[name] = b
+        self.label(side,"MDO Share",22,True).pack(anchor="w",padx=20,pady=(24,4))
+        self.label(side,"Condivisione locale",12,muted=True).pack(anchor="w",padx=20,pady=(0,22))
+        self.nav={}
+        for name in ("Home","Cronologia","Impostazioni"):
+            b=self.button(side,name,lambda n=name:self.show(n),secondary=True)
+            b.configure(anchor="w")
+            b.pack(fill="x",padx=12,pady=4)
+            self.nav[name]=b
+        self.label(side,_version.VERSION,12,muted=True).pack(side="bottom",anchor="w",padx=20,pady=20)
+        self.body=ctk.CTkFrame(self,fg_color=BG)
+        self.body.grid(row=0,column=1,sticky="nsew",padx=20,pady=16)
+        self.body.grid_columnconfigure(0,weight=1)
+        self.body.grid_rowconfigure(2,weight=1)
+        self.head=self.label(self.body,"Share",30,True)
+        self.head.grid(row=0,column=0,sticky="w")
+        self.notice=self.label(self.body,"",13,muted=True,wrap=580)
+        self.notice.grid(row=1,column=0,sticky="ew",pady=(4,8))
+        self.pages={}
+        for name in self.nav:
+            page=ctk.CTkScrollableFrame(self.body,fg_color=BG,corner_radius=0)
+            page.grid(row=2,column=0,sticky="nsew")
+            self.pages[name]=page
+        self.build_home()
+        self.build_history()
+        self.build_settings()
+        self.show("Home")
+        try:
+            self.TkdndVersion=TkinterDnD._require(self)
+            self.drop_target_register(DND_FILES)
+            self.dnd_bind("<<Drop>>",self.drop_files)
+        except Exception:
+            pass
+        self.engine.start()
+        self.after(120,self.tick)
+        self.check_update(True)
 
-    def _banner(self):
-        self.banner = ctk.CTkFrame(self.main, fg_color=ACC, corner_radius=20)
-        self.banner.grid_columnconfigure(0, weight=1)
-        self.banner_label = ctk.CTkLabel(self.banner, text="", font=ctk.CTkFont(weight="bold"))
-        self.banner_label.grid(row=0, column=0, sticky="w", padx=18, pady=14)
-        self.banner_btn = ctk.CTkButton(self.banner, text="Aggiorna", width=110, height=40,
-                                        corner_radius=14, fg_color="white", text_color=ACC,
-                                        hover_color="#E8E4FF", command=self.do_update)
-        self.banner_btn.grid(row=0, column=1, padx=14)
-        self.bar = ctk.CTkProgressBar(self.banner, progress_color="white", fg_color=ACC2)
-        self.bar.set(0)
-
-    def _page(self, name):
-        f = ctk.CTkFrame(self.main, fg_color=BG)
-        f.grid(row=1, column=0, sticky="nsew")
-        self.pages[name] = f
+    def label(self,parent,text,size=14,bold=False,muted=False,wrap=0):
+        return ctk.CTkLabel(parent,text=text,text_color=MUTED if muted else TEXT,
+                            font=ctk.CTkFont(size=size,weight="bold" if bold else "normal"),
+                            justify="left",wraplength=wrap,anchor="w")
+    def button(self,parent,text,command,secondary=False,**kw):
+        return ctk.CTkButton(parent,text=text,command=command,height=42,corner_radius=16,
+                             fg_color=SURF2 if secondary else ACC,text_color=TEXT if secondary else INK,
+                             hover_color=LINE if secondary else "#91B1F7",**kw)
+    def panel(self,parent):
+        f=ctk.CTkFrame(parent,fg_color=SURF,border_color=LINE,border_width=1,corner_radius=22)
+        f.pack(fill="x",pady=6,padx=2)
         return f
+    def title_section(self,parent,text):
+        self.label(parent,text,18,True).pack(anchor="w",padx=4,pady=(16,5))
 
-    def _home(self):
-        f = self._page("Home")
-        f.grid_columnconfigure(1, weight=1)
-        left = ctk.CTkFrame(f, fg_color=BG)
-        left.grid(row=0, column=0, sticky="n", padx=(0, 32))
-        ctk.CTkLabel(left, text="Dispositivi vicini", font=ctk.CTkFont(size=22, weight="bold")).pack(anchor="w")
-        self.hint = ctk.CTkLabel(left, text="", text_color=MUTED)
-        self.hint.pack(anchor="w", pady=(2, 16))
-        self.radar = tk.Canvas(left, width=300, height=300, bg=BG, highlightthickness=0, cursor="hand2")
-        self.radar.pack()
-        self.radar.bind("<Button-1>", self._click)
-        self.right = ctk.CTkFrame(f, fg_color=BG)
-        self.right.grid(row=0, column=1, sticky="new")
-        ctk.CTkLabel(self.right, text="Trasferimenti", font=ctk.CTkFont(size=22, weight="bold")).pack(anchor="w", pady=(0, 14))
-        self.empty = ctk.CTkLabel(self.right, text="Nessun trasferimento", text_color=MUTED)
-        self.empty.pack(anchor="w")
+    def build_home(self):
+        p=self.pages["Home"]
+        card=self.panel(p)
+        top=ctk.CTkFrame(card,fg_color="transparent")
+        top.pack(fill="x",padx=16,pady=(14,4))
+        top.grid_columnconfigure(0,weight=1)
+        self.device=self.label(top,self.engine.name,22,True)
+        self.device.grid(row=0,column=0,sticky="w")
+        self.visible=ctk.BooleanVar(value=self.engine.visible)
+        ctk.CTkSwitch(top,text="Visibile",variable=self.visible,progress_color=ACC,
+                      command=lambda:self.engine.set_visible(self.visible.get())).grid(row=0,column=1,sticky="e")
+        self.ip_label=self.label(card,"",13,muted=True)
+        self.ip_label.pack(anchor="w",padx=16,pady=(0,12))
+        actions=ctk.CTkFrame(card,fg_color="transparent")
+        actions.pack(fill="x",padx=16,pady=(0,14))
+        actions.grid_columnconfigure((0,1),weight=1)
+        self.button(actions,"Seleziona file",self.pick).grid(row=0,column=0,sticky="ew",padx=(0,5))
+        self.button(actions,"Connetti via IP",self.manual,secondary=True).grid(row=0,column=1,sticky="ew",padx=(5,0))
+        self.pending_label=self.label(card,"Trascina file qui oppure selezionali",13,muted=True,wrap=500)
+        self.pending_label.pack(anchor="w",padx=16,pady=(0,10))
+        self.clear=self.button(card,"Svuota selezione",self.clear_pending,True)
+        self.title_section(p,"Dispositivi vicini")
+        self.peerbox=ctk.CTkFrame(p,fg_color="transparent")
+        self.peerbox.pack(fill="x")
+        self.title_section(p,"Trasferimenti recenti")
+        self.recent=ctk.CTkFrame(p,fg_color="transparent")
+        self.recent.pack(fill="x")
 
-    def _history(self):
-        f = self._page("Cronologia")
-        ctk.CTkLabel(f, text="Cronologia", font=ctk.CTkFont(size=22, weight="bold")).pack(anchor="w")
-        ctk.CTkLabel(f, text="I trasferimenti recenti sono nella Home", text_color=MUTED).pack(anchor="w")
+    def build_history(self):
+        p=self.pages["Cronologia"]
+        self.button(p,"Apri cartella ricevuti",lambda:os.startfile(downloads_dir()),True).pack(anchor="w",pady=6)
+        self.history=ctk.CTkFrame(p,fg_color="transparent")
+        self.history.pack(fill="x")
 
-    def _settings(self):
-        f = self._page("Impostazioni")
-        ctk.CTkLabel(f, text="Impostazioni", font=ctk.CTkFont(size=22, weight="bold")).pack(anchor="w", pady=(0, 16))
-        card = ctk.CTkFrame(f, fg_color=SURF, corner_radius=24)
-        card.pack(fill="x")
-        ctk.CTkLabel(card, text=f"Versione {_version.VERSION}", font=ctk.CTkFont(weight="bold")).pack(anchor="w", padx=18, pady=(16, 0))
-        self.status = ctk.CTkLabel(card, text="", text_color=MUTED)
-        self.status.pack(anchor="w", padx=18)
-        ctk.CTkButton(card, text="Controlla aggiornamenti", height=44, corner_radius=16, fg_color=ACC,
-                      command=lambda: self.check_update(silent=False)).pack(anchor="w", padx=18, pady=16)
+    def build_settings(self):
+        p=self.pages["Impostazioni"]
+        card=self.panel(p)
+        self.label(card,"Identità dispositivo",18,True).pack(anchor="w",padx=16,pady=(14,6))
+        self.name=ctk.CTkEntry(card,height=42,corner_radius=14)
+        self.name.insert(0,self.engine.name)
+        self.name.pack(fill="x",padx=16,pady=4)
+        self.button(card,"Salva nome",lambda:self.engine.set_name(self.name.get())).pack(anchor="w",padx=16,pady=(4,16))
+        card=self.panel(p)
+        self.label(card,"Ricezione e privacy",18,True).pack(anchor="w",padx=16,pady=(14,4))
+        self.label(card,"I file viaggiano nella rete locale via TLS. Prima di accettare, confronta il codice sui due dispositivi. Nessun server cloud.",13,muted=True,wrap=480).pack(fill="x",padx=16,pady=4)
+        self.label(card,"Per ricevere, tieni Share aperto e visibile. Se i dispositivi non si trovano, usa l'IP e verifica il firewall di Windows sulla rete privata.",13,muted=True,wrap=480).pack(fill="x",padx=16,pady=(4,16))
+        card=self.panel(p)
+        self.label(card,"Aggiornamenti",18,True).pack(anchor="w",padx=16,pady=(14,4))
+        self.label(card,"Versione "+_version.VERSION,13,muted=True).pack(anchor="w",padx=16)
+        self.status=self.label(card,"",13,muted=True)
+        self.status.pack(anchor="w",padx=16)
+        self.button(card,"Controlla aggiornamenti",lambda:self.check_update(False),True).pack(anchor="w",padx=16,pady=10)
+        self.update_button=self.button(card,"Installa aggiornamento",self.do_update)
+        self.update_bar=ctk.CTkProgressBar(card,progress_color=ACC,fg_color=SURF2)
+        self.update_bar.set(0)
 
-    def show(self, name):
+    def show(self,name):
+        self.page=name
         self.pages[name].tkraise()
-        for n, b in self.navbtns.items():
-            b.configure(fg_color=ACC if n == name else "transparent",
-                        text_color="white" if n == name else MUTED)
+        self.head.configure(text="Share" if name=="Home" else name)
+        for n,b in self.nav.items():
+            b.configure(fg_color=ACC if n==name else SURF2,text_color=INK if n==name else TEXT)
 
-    # ---- radar ----
-    def _tick(self):
-        c, t = self.radar, time.time()
-        peers = self.engine.peer_list()
-        hint = "Tocca un dispositivo per inviare un file" if peers else "Cerco dispositivi sulla stessa rete Wi-Fi..."
-        if hint != self.hint.cget("text"):
-            self.hint.configure(text=hint)
-        c.delete("all")
-        for k in (1, 2, 3):
-            r = 140 * k / 3.2
-            c.create_oval(150 - r, 150 - r, 150 + r, 150 + r, outline=mix(ACC, BG, 0.18))
-        for i in range(3):
-            f = ((t / 3) + i / 3) % 1
-            r = 140 * f
-            c.create_oval(150 - r, 150 - r, 150 + r, 150 + r, outline=mix(ACC, BG, 0.5 * (1 - f)), width=2)
-        c.create_oval(120, 120, 180, 180, fill=ACC, outline="")
-        self.hit = []
-        for i, p in enumerate(peers[:6]):
-            a = math.radians(i * 137.5 - 60)
-            x, y = 150 + 100 * math.cos(a), 150 + 100 * math.sin(a)
-            c.create_oval(x - 24, y - 24, x + 24, y + 24, fill=SURF2, outline=ACC2, width=2)
-            c.create_text(x, y + 38, text=p["name"][:14], fill="white", font=("Segoe UI", 9, "bold"))
-            self.hit.append((x, y, p))
-        self.after(33, self._tick)
-
-    def _click(self, e):
-        for x, y, p in self.hit:
-            if (e.x - x) ** 2 + (e.y - y) ** 2 <= 26 ** 2:
-                for path in filedialog.askopenfilenames(title=f"Invia a {p['name']}"):
-                    self.engine.send(p, path)
-                return
-
-    # ---- trasferimenti ----
-    def _new_card(self, t):
-        c = ctk.CTkFrame(self.right, fg_color=SURF, corner_radius=24)
-        c.grid_columnconfigure(0, weight=1)
-        ctk.CTkLabel(c, text=t["name"], font=ctk.CTkFont(size=15, weight="bold")).grid(row=0, column=0, sticky="w", padx=18, pady=(14, 0))
-        info = ctk.CTkLabel(c, text="", text_color=MUTED)
-        info.grid(row=1, column=0, sticky="w", padx=18)
-        pb = ctk.CTkProgressBar(c, progress_color=ACC2, fg_color=TRACK, height=8)
-        pb.grid(row=2, column=0, sticky="ew", padx=18, pady=(8, 16))
-        return {"frame": c, "info": info, "pb": pb}
-
-    def refresh(self):
-        shown = self.engine.transfers[:6]
-        ids = [t["id"] for t in shown]
-        for tid in list(self.cards):
-            if tid not in ids:
-                self.cards.pop(tid)["frame"].destroy()
-        changed = False
-        for t in shown:
-            if t["id"] not in self.cards:
-                self.cards[t["id"]] = self._new_card(t)
-                changed = True
-            c = self.cards[t["id"]]
-            who = f"Da {t['peer']}" if t["incoming"] else f"A {t['peer']}"
-            c["info"].configure(text=f"{fmt(t['size'])} · {who} · {t['state']}")
-            c["pb"].set(1 if t["state"] == "Completato" else (t["done"] / t["size"] if t["size"] else 0))
-        if changed:
-            for t in shown:
-                self.cards[t["id"]]["frame"].pack_forget()
-                self.cards[t["id"]]["frame"].pack(fill="x", pady=7)
-        if shown:
-            self.empty.pack_forget()
+    def pick(self,peer=None):
+        paths=filedialog.askopenfilenames(title="Seleziona file da condividere")
+        if not paths:
+            return
+        if peer is not None:
+            self.engine.send_many(peer,paths)
         else:
-            self.empty.pack(anchor="w")
+            self.select_files(paths)
+    def drop_files(self,event):
+        self.select_files([p for p in self.tk.splitlist(event.data) if os.path.isfile(p)])
+    def select_files(self,paths):
+        self.pending=list(dict.fromkeys(paths))
+        self.pending_label.configure(text=f"{len(self.pending)} file pronti · scegli il destinatario")
+        self.clear.pack(anchor="w",padx=16,pady=(0,12))
+        self.show("Home")
+    def clear_pending(self):
+        self.pending=[]
+        self.clear.pack_forget()
+        self.pending_label.configure(text="Trascina file qui oppure selezionali")
+    def send_to(self,peer):
+        if self.pending:
+            self.engine.send_many(peer,self.pending)
+            self.clear_pending()
+        else:
+            self.pick(peer)
+    def manual(self):
+        dialog=ctk.CTkInputDialog(text="Indirizzo IPv4 mostrato sull'altro dispositivo",title="Connetti via IP")
+        ip=dialog.get_input()
+        if ip:
+            self.notice.configure(text="Connessione in corso…")
+            self.engine.connect(ip)
 
-    def ask_accept(self, frm, name, size):
-        """Chiamata da un thread di rete: mostra il popup e attende la risposta."""
-        ev, res = threading.Event(), [False]
+    def render_peers(self):
+        peers=self.engine.peer_list()
+        key=[(p["id"],p["name"],p["ip"],p["type"]) for p in peers]
+        if key==self.last_peers:
+            return
+        self.last_peers=key
+        for child in self.peerbox.winfo_children():
+            child.destroy()
+        if not peers:
+            card=self.panel(self.peerbox)
+            self.label(card,"Nessun dispositivo rilevato",15,True).pack(anchor="w",padx=16,pady=(12,4))
+            self.label(card,"Apri Share aggiornato sull'altro dispositivo. Usa la stessa rete Wi-Fi o hotspot; prova l'IP se necessario.",13,muted=True,wrap=480).pack(fill="x",padx=16,pady=(0,14))
+        for p in peers:
+            card=self.panel(self.peerbox)
+            row=ctk.CTkFrame(card,fg_color="transparent")
+            row.pack(fill="x",padx=14,pady=12)
+            row.grid_columnconfigure(0,weight=1)
+            self.label(row,p["name"],16,True).grid(row=0,column=0,sticky="w")
+            self.label(row,p["ip"]+" · "+("Computer" if p["type"]=="pc" else "Android"),12,muted=True).grid(row=1,column=0,sticky="w")
+            self.button(row,"Invia",lambda peer=p:self.send_to(peer),width=90).grid(row=0,column=1,rowspan=2,padx=(12,0))
 
-        def build():
-            w = ctk.CTkToplevel(self)
-            w.title("MDO Share")
-            w.configure(fg_color=SURF2)
-            w.geometry("360x220")
-            w.resizable(False, False)
-            w.attributes("-topmost", True)
-            ctk.CTkLabel(w, text=f"{frm} vuole inviarti", text_color=ACC2,
-                         font=ctk.CTkFont(weight="bold")).pack(anchor="w", padx=24, pady=(24, 4))
-            ctk.CTkLabel(w, text=f"{name}\n{fmt(size)}", justify="left", wraplength=310).pack(anchor="w", padx=24)
-            row = ctk.CTkFrame(w, fg_color="transparent")
-            row.pack(side="bottom", fill="x", padx=24, pady=24)
+    def make_card(self,parent,t):
+        card=self.panel(parent)
+        row=ctk.CTkFrame(card,fg_color="transparent")
+        row.pack(fill="x",padx=14,pady=(12,2))
+        row.grid_columnconfigure(0,weight=1)
+        name=self.label(row,t["name"],16,True,wrap=380)
+        name.grid(row=0,column=0,sticky="w")
+        cancel=self.button(row,"Annulla",lambda:self.engine.cancel(t["id"]),True,width=80)
+        info=self.label(card,"",13,muted=True,wrap=460)
+        info.pack(fill="x",padx=14,pady=2)
+        detail=self.label(card,"",13,muted=True,wrap=460)
+        detail.pack(fill="x",padx=14,pady=2)
+        bar=ctk.CTkProgressBar(card,progress_color=ACC,fg_color=SURF2,height=7)
+        bar.pack(fill="x",padx=14,pady=(6,12))
+        openbtn=self.button(card,"Apri file ricevuto",lambda:None,True)
+        return card,cancel,info,detail,bar,openbtn
 
-            def done(v):
-                res[0] = v
-                ev.set()
-                w.destroy()
-            ctk.CTkButton(row, text="Accetta", height=44, corner_radius=16, fg_color=ACC,
-                          command=lambda: done(True)).pack(side="left", expand=True, fill="x", padx=(0, 6))
-            ctk.CTkButton(row, text="Rifiuta", height=44, corner_radius=16, fg_color="transparent",
-                          border_width=1, border_color="#3A3F55",
-                          command=lambda: done(False)).pack(side="left", expand=True, fill="x", padx=(6, 0))
-            w.protocol("WM_DELETE_WINDOW", lambda: done(False))
-        self.after(0, build)
+    def render_transfers(self):
+        entries=self.engine.snapshot()
+        for parent,seq in [(self.recent,entries[:8]),(self.history,entries)]:
+            k=str(parent)
+            cards=self.cards.setdefault(k,{})
+            order=[t["id"] for t in seq]
+            if list(cards)!=order:
+                for child in parent.winfo_children():
+                    child.destroy()
+                cards.clear()
+                if not seq:
+                    self.label(parent,"Nessun trasferimento",13,muted=True).pack(anchor="w",pady=6)
+                for t in seq:
+                    cards[t["id"]]=self.make_card(parent,t)
+            for t in seq:
+                card,cancel,info,detail,bar,openbtn=cards[t["id"]]
+                p=1 if t["state"]=="Completato" else min(1,t["done"]/max(1,t["size"]))
+                info.configure(text=f"{'Da' if t['incoming'] else 'A'} {t['peer']} · {fmt(t['size'])} · {t['state']}"+(f" · {int(p*100)}%" if t["state"]=="In corso" else ""))
+                detail.configure(text=("Confronta il codice: "+t.get("code","") if t["state"]=="Attesa conferma" else t.get("error","")))
+                bar.set(p)
+                if t["state"] in ACTIVE:
+                    cancel.grid(row=0,column=1,padx=(8,0))
+                else:
+                    cancel.grid_forget()
+                paths=t.get("paths",[])
+                if paths:
+                    openbtn.configure(text="Apri file ricevuto" if len(paths)==1 else "Apri cartella ricevuti",
+                                      command=lambda paths=paths:os.startfile(paths[0] if len(paths)==1 and os.path.exists(paths[0]) else downloads_dir()))
+                    if not openbtn.winfo_manager():
+                        openbtn.pack(anchor="w",padx=14,pady=(0,12))
+                else:
+                    openbtn.pack_forget()
+
+    def ask_accept(self,frm,name,size,files,code):
+        ev,res=threading.Event(),[False]
+        self.events.put(("offer",(frm,name,size,files,code,ev,res)))
         ev.wait(60)
         return res[0]
+    def offer(self,data):
+        frm,name,size,files,code,ev,res=data
+        if ev.is_set():
+            return
+        w=ctk.CTkToplevel(self)
+        w.title("Richiesta di ricezione")
+        w.configure(fg_color=BG)
+        w.geometry("460x430")
+        w.transient(self)
+        w.attributes("-topmost",True)
+        self.label(w,frm+" vuole inviarti file",20,True,wrap=410).pack(fill="x",padx=20,pady=(20,4))
+        self.label(w,f"{len(files)} file · {fmt(size)}",14,muted=True).pack(anchor="w",padx=20)
+        self.label(w,"Codice destinatario: "+code,23,True).pack(anchor="w",padx=20,pady=(12,4))
+        self.label(w,"Accetta solo se il codice coincide con quello mostrato al mittente.",13,muted=True,wrap=410).pack(fill="x",padx=20)
+        listing=ctk.CTkScrollableFrame(w,fg_color=SURF,corner_radius=14)
+        listing.pack(fill="both",expand=True,padx=20,pady=12)
+        for f in files:
+            self.label(listing,f["name"]+" · "+fmt(f["size"]),13,wrap=360).pack(anchor="w")
+        buttons=ctk.CTkFrame(w,fg_color="transparent")
+        buttons.pack(fill="x",padx=20,pady=(0,18))
+        def done(v):
+            if not ev.is_set():
+                res[0]=v
+                ev.set()
+            w.destroy()
+        self.button(buttons,"Rifiuta",lambda:done(False),True).pack(side="left",fill="x",expand=True,padx=(0,5))
+        self.button(buttons,"Accetta",lambda:done(True)).pack(side="left",fill="x",expand=True,padx=(5,0))
+        w.protocol("WM_DELETE_WINDOW",lambda:done(False))
+        w.after(59000,lambda:done(False) if w.winfo_exists() else None)
 
-    # ---- aggiornamenti ----
-    def check_update(self, silent):
-        def work():
-            info = updater.check()
-            self.after(0, lambda: self._checked(info, silent))
+    def tick(self):
+        dirty=False
+        for _ in range(300):
+            try:
+                typ,data=self.events.get_nowait()
+            except queue.Empty:
+                break
+            if typ=="refresh":
+                dirty=True
+            elif typ=="offer":
+                self.offer(data)
+            elif typ=="update":
+                self._checked(*data)
+            elif typ=="progress":
+                self.update_bar.set(data)
+            elif typ=="update_error":
+                self.status.configure(text=data)
+                self.update_button.configure(state="normal")
+            elif typ=="close":
+                self.destroy()
+                return
+        if dirty or self.last_peers is None:
+            self.render_peers()
+            self.render_transfers()
+        self.device.configure(text=self.engine.name)
+        self.ip_label.configure(text="IP · "+(" · ".join(a for a,_ in addresses()) or "Nessuna rete IPv4"))
+        if self.engine.error:
+            self.notice.configure(text=self.engine.error)
+        elif self.engine.peer_list():
+            self.notice.configure(text="Connesso alla rete locale")
+        else:
+            self.notice.configure(text="Apri Share sugli altri dispositivi")
+        self.after(250,self.tick)
+
+    def check_update(self,silent):
         if not silent:
-            self.status.configure(text="Controllo in corso...")
-        threading.Thread(target=work, daemon=True).start()
-
-    def _checked(self, info, silent):
-        self.info = info
+            self.status.configure(text="Controllo in corso…")
+        threading.Thread(target=lambda:self.events.put(("update",(updater.check(),silent))),daemon=True).start()
+    def _checked(self,info,silent):
+        self.info=info
         if info:
-            self.banner_label.configure(text=f"Aggiornamento disponibile · v{info['version']}")
-            self.banner.grid(row=0, column=0, sticky="ew", pady=(0, 16))
-        if not silent:
-            self.status.configure(text=f"Disponibile la versione {info['version']}" if info else "Sei aggiornato")
-
+            self.status.configure(text="Disponibile "+info["version"])
+            self.update_button.pack(anchor="w",padx=16,pady=(0,16))
+        elif not silent:
+            self.status.configure(text="Nessun aggiornamento rilevato")
     def do_update(self):
-        self.banner_btn.configure(state="disabled")
-        self.bar.grid(row=1, column=0, columnspan=2, sticky="ew", padx=18, pady=(0, 14))
-
+        self.update_button.configure(state="disabled")
+        self.update_bar.pack(fill="x",padx=16,pady=12)
         def work():
             try:
-                path = updater.download(self.info, lambda p: self.after(0, lambda: self.bar.set(p)))
-                if updater.apply_and_restart(path):
-                    self.after(0, self.destroy)
+                p=updater.download(self.info,lambda v:self.events.put(("progress",v)))
+                if updater.apply_and_restart(p):
+                    self.events.put(("close",None))
                 else:
-                    self.after(0, lambda: self.banner_label.configure(text="Scaricato: l'aggiornamento funziona solo con l'exe"))
+                    self.events.put(("update_error","Scaricato; installa manualmente."))
             except Exception:
-                self.after(0, lambda: self.banner_label.configure(text="Download non riuscito"))
-                self.after(0, lambda: self.banner_btn.configure(state="normal"))
-        threading.Thread(target=work, daemon=True).start()
+                self.events.put(("update_error","Download non riuscito"))
+        threading.Thread(target=work,daemon=True).start()
 
 
-if __name__ == "__main__":
+if __name__=="__main__":
     App().mainloop()
