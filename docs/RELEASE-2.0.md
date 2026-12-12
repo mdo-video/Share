@@ -18,3 +18,6 @@ Da Android apri Web Share, scegli un IP Wi-Fi/hotspot e avvia la sessione. Scans
 
 ## Connessione diretta (2.0.9)
 Android può creare una rete temporanea tramite LocalOnlyHotspot (API 26+), protetta dalla password generata dal sistema, senza router né condivisione dati mobili. Concedere il permesso dispositivi Wi-Fi vicini (Android 13+) o posizione sulle versioni precedenti; su iPhone scansionare prima il QR Wi-Fi, poi il QR Safari. La rete si chiude con Termina, chiusura dell'attività o dopo 30 minuti. Su alcuni telefoni il sistema può impedire l'hotspot o non esporre l'indirizzo: modalità rete esistente/hotspot manuale resta disponibile. Il Wi-Fi Direct standard non è esposto a Safari. HTTP non cifrato sopra la rete Wi-Fi protetta. Verifica Android/iPhone fisica ancora necessaria.
+
+## 2.0.10 — Interfaccia iPhone
+Schermata dedicata, QR a passaggi, rilevamento apertura del browser tramite richiesta autorizzata dei file, lista file inline con icone e dimensioni, palette completa per dialoghi e navigazione. Non mostra la lista dispositivi Android durante l'abbinamento. Il protocollo HTTP e la modalità hotspot restano invariati. Il segnale Safari raggiunto indica un accesso precedente alla sessione, non la presenza in tempo reale. Da verificare su dispositivi reali.

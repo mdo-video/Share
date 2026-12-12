@@ -38,6 +38,8 @@ internal object WebPortal {
     var incoming by mutableStateOf<BrowserOffer?>(null);private set
     var busy by mutableStateOf(false);private set
     var transferred by mutableStateOf("");private set
+    // Set only after an authorized browser successfully requests the file list.
+    var browserReached by mutableStateOf(false);private set
 
     fun addresses():List<String> = try {
         NetworkInterface.getNetworkInterfaces().toList()
@@ -58,7 +60,7 @@ internal object WebPortal {
     }
     @Synchronized fun closeSession(){
         val s=session
-        session=null;url="";files=emptyList();busy=false;transferred=""
+        session=null;url="";files=emptyList();busy=false;transferred="";browserReached=false
         incoming?.decision?.complete(false);incoming=null
         if(s!=null){
             try{s.server.close()}catch(_:Exception){}
@@ -141,6 +143,7 @@ internal object WebPortal {
                     val a=JSONArray()
                     s.files.forEach{f->a.put(JSONObject().put("id",f.id).put("name",f.name).put("size",f.size))}
                     respond(out,"200 OK",a.toString(),"application/json; charset=utf-8")
+                    if(session===s)browserReached=true
                 }
                 route.startsWith("download/") && (r.method=="GET"||head)->{
                     val f=s.files.firstOrNull{it.id==route.removePrefix("download/")}

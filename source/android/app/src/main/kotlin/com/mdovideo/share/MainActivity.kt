@@ -13,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -52,10 +54,14 @@ class MainActivity:ComponentActivity(){
             val cs=if(dark)darkColorScheme(
                 primary=Color(0xFFAFC7FF),onPrimary=Color(0xFF142C56),primaryContainer=Color(0xFF283D66),onPrimaryContainer=Color(0xFFDCE7FF),
                 background=Color(0xFF101722),surface=Color(0xFF1A2434),surfaceContainer=Color(0xFF1A2434),
+                surfaceContainerLowest=Color(0xFF101722),surfaceContainerLow=Color(0xFF16202E),surfaceContainerHigh=Color(0xFF222F42),surfaceContainerHighest=Color(0xFF2C3B50),
+                surfaceVariant=Color(0xFF253246),outline=Color(0xFF8293AE),
                 onSurface=Color(0xFFEDF2FC),onBackground=Color(0xFFEDF2FC),onSurfaceVariant=Color(0xFFB4C0D4),outlineVariant=Color(0xFF37485F)
             )else lightColorScheme(
                 primary=Color(0xFF365DA9),onPrimary=Color.White,primaryContainer=Color(0xFFDCE7FF),onPrimaryContainer=Color(0xFF122952),
                 background=Color(0xFFF3F6FB),surface=Color.White,surfaceContainer=Color.White,
+                surfaceContainerLowest=Color.White,surfaceContainerLow=Color(0xFFF0F4FA),surfaceContainerHigh=Color(0xFFE6EDF7),surfaceContainerHighest=Color(0xFFDCE6F3),
+                surfaceVariant=Color(0xFFE6EDF7),outline=Color(0xFF71829A),
                 onSurface=Color(0xFF182537),onBackground=Color(0xFF182537),onSurfaceVariant=Color(0xFF506179),outlineVariant=Color(0xFFD0DAE9)
             )
             SideEffect{
@@ -98,7 +104,8 @@ private fun ShareApp(){
     val ctx=LocalContext.current
     val cs=MaterialTheme.colorScheme
     val scope=rememberCoroutineScope()
-    var tab by remember{mutableStateOf(0)}
+    var tab by rememberSaveable{mutableStateOf(0)}
+    var webPage by rememberSaveable{mutableStateOf(false)}
     var target by remember{mutableStateOf<Peer?>(null)}
     var ipDialog by remember{mutableStateOf(false)}
     var editName by remember{mutableStateOf(false)}
@@ -130,7 +137,9 @@ private fun ShareApp(){
     }
     LaunchedEffect(Unit){update=Updater.check(ctx)}
     LaunchedEffect(sharedUris){if(sharedUris.isNotEmpty())tab=0}
-    Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal=16.dp,vertical=8.dp)){
+    if(webPage){
+        WebShareScreen(sharedUris,{sharedUris=emptyList()},{webPage=false})
+    }else Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal=16.dp,vertical=8.dp)){
         update?.let{u->
             FluidEngine.Panel(Modifier.fillMaxWidth().padding(bottom=8.dp),radius=18.dp){
                 Column(Modifier.fillMaxWidth().padding(12.dp)){
@@ -179,7 +188,7 @@ private fun ShareApp(){
                             }
                         }
                     }
-                    item{WebShareCard(sharedUris){sharedUris=emptyList()}}
+                    item{WebShareEntry{webPage=true}}
                     if(sharedUris.isNotEmpty())item{
                         FluidEngine.Panel(Modifier.fillMaxWidth(),radius=18.dp){
                             Row(Modifier.fillMaxWidth().padding(12.dp),verticalAlignment=Alignment.CenterVertically){
@@ -267,7 +276,9 @@ private fun ShareApp(){
                 labels.forEachIndexed{i,label->
                     Column(Modifier.weight(1f).clickable{tab=i}.padding(vertical=8.dp),horizontalAlignment=Alignment.CenterHorizontally){
                         val tint=if(i==tab)cs.primary else cs.onSurfaceVariant
-                        Icon(icons[i],label,tint=tint,modifier=Modifier.size(24.dp))
+                        Box(Modifier.width(52.dp).height(30.dp).background(if(i==tab)cs.primaryContainer else Color.Transparent,RoundedCornerShape(16.dp)),contentAlignment=Alignment.Center){
+                            Icon(icons[i],label,tint=tint,modifier=Modifier.size(22.dp))
+                        }
                         Text(label,color=tint,style=MaterialTheme.typography.labelSmall,maxLines=1)
                     }
                 }
