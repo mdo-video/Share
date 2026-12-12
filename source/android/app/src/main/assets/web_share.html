@@ -1,15 +1,22 @@
 <!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101722"><title>MDO Share Web</title>
 <style>
-:root{color-scheme:light dark;--bg:#101722;--panel:#1a2434;--ink:#edf2fc;--muted:#b4c0d4;--accent:#afc7ff;--line:#37485f;--on:#142c56} @media(prefers-color-scheme:light){:root{--bg:#f3f6fb;--panel:#fff;--ink:#182537;--muted:#506179;--accent:#365da9;--line:#d0dae9;--on:#fff}}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif}main{max-width:620px;margin:auto;padding:calc(env(safe-area-inset-top) + 22px) 18px calc(env(safe-area-inset-bottom) + 26px)}h1{font-size:34px;margin:0 0 4px;letter-spacing:-1px}h2{font-size:20px;margin:0 0 12px}p{line-height:1.45;margin:6px 0;color:var(--muted)}section{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:18px;margin:16px 0}button,.button{font:inherit;font-weight:650;display:block;width:100%;text-align:center;min-height:48px;padding:13px;border:0;border-radius:16px;background:var(--accent);color:var(--on);text-decoration:none;margin:8px 0}button:disabled{opacity:.55}.secondary{background:transparent;color:var(--accent);border:1px solid var(--line)}.file{border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}.small{font-size:13px}.status{white-space:pre-wrap;overflow-wrap:anywhere}progress{width:100%;accent-color:var(--accent);height:12px}input{width:100%;font:inherit;padding:12px 0}#cancel[hidden]{display:none}
+:root{color-scheme:light dark;--bg:#101722;--panel:#1a2434;--ink:#edf2fc;--muted:#b4c0d4;--accent:#afc7ff;--line:#37485f;--on:#142c56} @media(prefers-color-scheme:light){:root{--bg:#f3f6fb;--panel:#fff;--ink:#182537;--muted:#506179;--accent:#365da9;--line:#d0dae9;--on:#fff}}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif}main{max-width:620px;margin:auto;padding:calc(env(safe-area-inset-top) + 22px) 18px calc(env(safe-area-inset-bottom) + 26px)}h1{font-size:34px;margin:0 0 4px;letter-spacing:-1px}h2{font-size:20px;margin:0 0 12px}p{line-height:1.45;margin:6px 0;color:var(--muted)}section{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:18px;margin:16px 0}button,.button{font:inherit;font-weight:650;display:block;width:100%;text-align:center;min-height:48px;padding:13px;border:0;border-radius:16px;background:var(--accent);color:var(--on);text-decoration:none;margin:8px 0}button:disabled{opacity:.55}.secondary{background:transparent;color:var(--accent);border:1px solid var(--line)}.file{border-top:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}.small{font-size:13px}.status{white-space:pre-wrap;overflow-wrap:anywhere}progress{width:100%;accent-color:var(--accent);height:12px}input{width:100%;font:inherit;padding:12px 0}[hidden]{display:none!important}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0}.tabs button{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:18px}.tabs button[aria-pressed=true]{background:var(--accent);color:var(--on);border-color:transparent}
 </style></head>
-<body><main><h1>Share</h1><p>iPhone ↔ Android · rete locale</p>
-<section><h2>Invia ad Android</h2><p>Scegli foto, video o altri file. Conferma ogni richiesta sul telefono Android.</p><input id="pick" type="file" multiple aria-label="Seleziona file"><button id="send">Invia file</button><button id="cancel" class="secondary" hidden>Annulla invio</button><progress id="progress" value="0" max="1"></progress><p id="status" class="status" role="status" aria-live="polite">Nessun trasferimento in corso.</p></section>
-<section><h2>Ricevi da Android</h2><p>Qui compaiono solo i file scelti sul telefono Android.</p><div id="files"><p>In attesa di file…</p></div><button id="refresh" class="secondary">Aggiorna elenco</button></section>
+<body><main><h1>Share</h1><p>iPhone ↔ Android · rete locale</p><nav class="tabs" aria-label="Direzione trasferimento"><button id="tabSend" aria-pressed="true">↗ Invia</button><button id="tabReceive" aria-pressed="false">↙ Ricevi</button></nav>
+<section id="sendPanel"><h2>Invia ad Android</h2><p>Scegli foto, video o altri file. Conferma ogni richiesta sul telefono Android.</p><input id="pick" type="file" multiple aria-label="Seleziona file"><button id="send">Invia file</button><button id="cancel" class="secondary" hidden>Annulla invio</button><progress id="progress" value="0" max="1"></progress><p id="status" class="status" role="status" aria-live="polite">Nessun trasferimento in corso.</p></section>
+<section id="receivePanel"><h2>Ricevi da Android</h2><p>Qui compaiono solo i file scelti sul telefono Android.</p><div id="files"><p>In attesa di file…</p></div><button id="refresh" class="secondary">Aggiorna elenco</button></section>
 <p class="small">Sessione temporanea. Usa solo una rete privata di cui ti fidi: questa connessione web locale non è cifrata. Non condividere il link con altre persone.</p></main>
 <script>
 const $=id=>document.getElementById(id);
 let xhr=null,stopped=false,sending=false,last='';
+function setMode(mode){
+ const send=mode!=='receive';$('sendPanel').hidden=!send;$('receivePanel').hidden=send;
+ $('tabSend').setAttribute('aria-pressed',String(send));$('tabReceive').setAttribute('aria-pressed',String(!send));
+ if(!send)refresh();
+}
+$('tabSend').onclick=()=>{location.hash='send';setMode('send')};
+$('tabReceive').onclick=()=>{location.hash='receive';setMode('receive')};
 const fmt=n=>n>=1073741824?(n/1073741824).toFixed(1)+' GB':n>=1048576?(n/1048576).toFixed(1)+' MB':n>=1024?(n/1024).toFixed(1)+' KB':n+' B';
 async function refresh(){
   try{
@@ -53,5 +60,5 @@ $('send').onclick=async()=>{
   finally{xhr=null;sending=false;$('send').disabled=false;$('pick').disabled=false;$('cancel').hidden=true}
 };
 $('cancel').onclick=()=>{stopped=true;if(xhr)xhr.abort()};
-$('refresh').onclick=refresh;refresh();setInterval(()=>{if(!document.hidden)refresh()},2500);
+$('refresh').onclick=refresh;setMode(location.hash==='#receive'?'receive':'send');refresh();window.addEventListener('hashchange',()=>setMode(location.hash==='#receive'?'receive':'send'));setInterval(()=>{if(!document.hidden)refresh()},2500);
 </script></body></html>

@@ -28,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -106,6 +107,8 @@ private fun ShareApp(){
     val scope=rememberCoroutineScope()
     var tab by rememberSaveable{mutableStateOf(0)}
     var webPage by rememberSaveable{mutableStateOf(false)}
+    var receiveChoice by rememberSaveable{mutableStateOf(false)}
+    var webDirection by rememberSaveable{mutableStateOf("both")}
     var target by remember{mutableStateOf<Peer?>(null)}
     var ipDialog by remember{mutableStateOf(false)}
     var editName by remember{mutableStateOf(false)}
@@ -138,7 +141,7 @@ private fun ShareApp(){
     LaunchedEffect(Unit){update=Updater.check(ctx)}
     LaunchedEffect(sharedUris){if(sharedUris.isNotEmpty())tab=0}
     if(webPage){
-        WebShareScreen(sharedUris,{sharedUris=emptyList()},{webPage=false})
+        WebShareScreen(sharedUris,{sharedUris=emptyList()},{webPage=false},webDirection)
     }else Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal=16.dp,vertical=8.dp)){
         update?.let{u->
             FluidEngine.Panel(Modifier.fillMaxWidth().padding(bottom=8.dp),radius=18.dp){
@@ -162,7 +165,12 @@ private fun ShareApp(){
                 0->LazyColumn(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     item{
                         Text("Share",style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)
-                        Text("Invia file ai dispositivi sulla tua rete",color=cs.onSurfaceVariant)
+                        Text("Condividi con i dispositivi vicini",color=cs.onSurfaceVariant)
+                        Spacer(Modifier.height(12.dp))
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
+                            ShareActionTile("Invia","Foto, video e file",Icons.Default.Upload,Modifier.weight(1f)){target=null;picker.launch("*/*")}
+                            ShareActionTile("Ricevi","Da un dispositivo",Icons.Default.Download,Modifier.weight(1f)){receiveChoice=true}
+                        }
                     }
                     item{
                         FluidEngine.Panel(Modifier.fillMaxWidth(),radius=24.dp,hero=true){
@@ -178,9 +186,6 @@ private fun ShareApp(){
                                     }
                                     Switch(checked=Engine.visible,onCheckedChange={Engine.setVisible(ctx,it);if(!it&&Engine.background)bg(false)})
                                 }
-                                Button(onClick={target=null;picker.launch("*/*")},modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)){
-                                    Icon(Icons.Default.Add,null);Spacer(Modifier.width(8.dp));Text("Seleziona file")
-                                }
                                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
                                     OutlinedButton(onClick={ipDialog=true},modifier=Modifier.weight(1f)){Text("Connetti via IP")}
                                     OutlinedButton(onClick={bg(!Engine.background)},modifier=Modifier.weight(1f)){Text(if(Engine.background)"Stop background" else "Ricevi in background")}
@@ -188,7 +193,7 @@ private fun ShareApp(){
                             }
                         }
                     }
-                    item{WebShareEntry{webPage=true}}
+                    item{WebShareEntry{webDirection=if(sharedUris.isNotEmpty())"send" else "both";webPage=true}}
                     if(sharedUris.isNotEmpty())item{
                         FluidEngine.Panel(Modifier.fillMaxWidth(),radius=18.dp){
                             Column(Modifier.fillMaxWidth().padding(vertical=6.dp)){
@@ -290,6 +295,13 @@ private fun ShareApp(){
         }
     }
     WebIncomingDialog()
+    if(receiveChoice)AlertDialog(onDismissRequest={receiveChoice=false},containerColor=cs.surfaceContainerHigh,title={Text("Ricevi file")},text={
+        Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            Text("Da quale dispositivo vuoi ricevere?")
+            Button(onClick={receiveChoice=false;webDirection="receive";webPage=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.PhoneIphone,null);Spacer(Modifier.width(8.dp));Text("Da iPhone")}
+            OutlinedButton(onClick={receiveChoice=false;Engine.setVisible(ctx,true);message="Ricezione attiva. Apri Share sul mittente e seleziona questo dispositivo."},modifier=Modifier.fillMaxWidth()){Text("Da Android o PC")}
+        }
+    },confirmButton={TextButton(onClick={receiveChoice=false}){Text("Annulla")}})
     if(ipDialog)AlertDialog(onDismissRequest={ipDialog=false},title={Text("Collega dispositivo")},text={
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text("Inserisci l'indirizzo IPv4 mostrato sull'altro dispositivo. Deve avere Share aperto e visibile.")
@@ -336,6 +348,19 @@ private fun fmt(b:Long):String=when{
             if(t.files.isNotEmpty()){
                 t.files.forEach{raw->key(raw){UriPreviewRow(Uri.parse(raw),"Ricevuto")}}
             }
+        }
+    }
+}
+
+@Composable private fun ShareActionTile(title:String,subtitle:String,icon:androidx.compose.ui.graphics.vector.ImageVector,modifier:Modifier,onClick:()->Unit){
+    val cs=MaterialTheme.colorScheme
+    FluidEngine.Panel(modifier.clip(RoundedCornerShape(22.dp)).clickable(onClick=onClick),radius=22.dp,hero=true){
+        Column(Modifier.fillMaxWidth().heightIn(min=112.dp).padding(14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+            Box(Modifier.size(42.dp).background(cs.primaryContainer,RoundedCornerShape(14.dp)),contentAlignment=Alignment.Center){
+                Icon(icon,null,tint=cs.onPrimaryContainer,modifier=Modifier.size(25.dp))
+            }
+            Text(title,style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+            Text(subtitle,style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
         }
     }
 }

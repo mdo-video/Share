@@ -1,12 +1,12 @@
 'use strict';
 const $=id=>document.getElementById(id);
-let stream=null,raf=0,opening=false;
+let stream=null,raf=0,opening=false,mode='send';
 function localSession(raw){
   try{
     const u=new URL(raw.trim()),parts=u.hostname.split('.').map(Number);
     const local=parts.length===4&&(parts[0]===10||(parts[0]===192&&parts[1]===168)||(parts[0]===172&&parts[1]>=16&&parts[1]<=31));
-    if(u.protocol!=='http:'||!local||!u.port||u.username||u.password||u.search||u.hash||!/^\/[a-f0-9]{64}\/$/.test(u.pathname))return null;
-    return u.href;
+    if(u.protocol!=='http:'||!local||!u.port||u.username||u.password||u.search||(u.hash&&!['#send','#receive'].includes(u.hash))||!/^\/[a-f0-9]{64}\/$/.test(u.pathname))return null;
+    u.hash='';return u.href;
   }catch{return null}
 }
 function message(s){$('status').textContent=s}
@@ -21,7 +21,7 @@ function openSession(raw){
   stop();opening=true;
   // Top-level navigation is intentional: HTTPS cannot reliably fetch an HTTP LAN endpoint.
   // Never send the link or token to the hosting service or save it in persistent storage.
-  window.location.assign(u);return true;
+  window.location.assign(u+'#'+mode);return true;
 }
 async function scan(){
   stop();opening=false;message('');
@@ -50,6 +50,16 @@ async function scan(){
     raf=requestAnimationFrame(frame);
   }catch{stop();$('entry').hidden=false;message('Fotocamera non disponibile. Consenti il permesso o incolla il link.')}
 }
+function chooseMode(next){
+ mode=next;$('home').hidden=true;$('connect').hidden=false;
+ $('modeLabel').textContent=next==='send'?'Invia':'Ricevi';
+ $('connectTitle').textContent=next==='send'?'Invia ad Android':'Ricevi da Android';
+ $('connectText').textContent=next==='send'?'Collega il destinatario, poi scegli i file da inviare.':'Collega il mittente, poi scarica i file che condivide.';
+ message('');
+}
+$('sendMode').onclick=()=>chooseMode('send');
+$('receiveMode').onclick=()=>chooseMode('receive');
+$('backHome').onclick=()=>{stop();$('entry').hidden=true;$('connect').hidden=true;$('home').hidden=false;message('')};
 $('scan').onclick=scan;$('stop').onclick=stop;
 $('manual').onclick=()=>{$('entry').hidden=!$('entry').hidden;if(!$('entry').hidden)$('link').focus()};
 $('open').onclick=()=>openSession($('link').value);

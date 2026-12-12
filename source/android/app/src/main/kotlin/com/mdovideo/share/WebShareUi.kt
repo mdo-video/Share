@@ -73,7 +73,7 @@ import com.mdovideo.fluid.FluidEngine
     }
 }
 
-@Composable internal fun WebShareScreen(pending:List<Uri>,clearPending:()->Unit,back:()->Unit){
+@Composable internal fun WebShareScreen(pending:List<Uri>,clearPending:()->Unit,back:()->Unit,direction:String="both"){
     val ctx=LocalContext.current
     val cs=MaterialTheme.colorScheme
     val clipboard=LocalClipboardManager.current
@@ -109,7 +109,7 @@ import com.mdovideo.fluid.FluidEngine
         Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
             IconButton(onClick={leave()}){Icon(Icons.Default.ArrowBack,"Indietro")}
             Column(Modifier.weight(1f).padding(start=4.dp)){
-                Text("iPhone",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+                Text(when(direction){"receive"->"Ricevi da iPhone";"send"->"Invia a iPhone";else->"iPhone"},style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
                 Text("Share · connessione locale",style=MaterialTheme.typography.labelMedium,color=cs.onSurfaceVariant)
             }
             if(running)IconButton(onClick={stopConfirm=true}){Icon(Icons.Default.Close,"Termina sessione")}
@@ -172,7 +172,8 @@ import com.mdovideo.fluid.FluidEngine
                             Column(Modifier.fillMaxWidth().padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
                                 Text(if(joining)"Collega l'iPhone" else "Apri Share",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
                                 Text(if(joining)"Inquadra il QR con la fotocamera e unisciti alla rete." else "Inquadra il QR e apri il link in Safari.",style=MaterialTheme.typography.bodyMedium,color=cs.onSurfaceVariant,textAlign=TextAlign.Center)
-                                val payload=if(joining)DirectHotspot.wifiQr else link
+                                val portalLink=link+when(direction){"receive"->"#send";"send"->"#receive";else->""}
+                                val payload=if(joining)DirectHotspot.wifiQr else portalLink
                                 val qr=remember(payload){
                                     val matrix=QRCodeWriter().encode(payload,BarcodeFormat.QR_CODE,420,420)
                                     val pixels=IntArray(matrix.width*matrix.height){i->if(matrix[i%matrix.width,i/matrix.width])android.graphics.Color.BLACK else android.graphics.Color.WHITE}
@@ -189,7 +190,7 @@ import com.mdovideo.fluid.FluidEngine
                                         if(connected)Icon(Icons.Default.CheckCircle,null,tint=cs.primary,modifier=Modifier.size(17.dp)) else CircularProgressIndicator(Modifier.size(17.dp),strokeWidth=2.dp)
                                         Text(if(connected)"Safari ha già aperto la sessione" else "In attesa di Safari…",color=cs.onSurfaceVariant,style=MaterialTheme.typography.bodyMedium)
                                     }
-                                    OutlinedButton(onClick={clipboard.setText(AnnotatedString(link))},modifier=Modifier.fillMaxWidth()){
+                                    OutlinedButton(onClick={clipboard.setText(AnnotatedString(portalLink))},modifier=Modifier.fillMaxWidth()){
                                         Icon(Icons.Default.ContentCopy,null,modifier=Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text("Copia link")
                                     }
                                     if(connected)Button(onClick={step=3},modifier=Modifier.fillMaxWidth()){Text("Torna ai file")} else if(direct)TextButton(onClick={step=1;details=false}){Text("Torna al QR Wi-Fi")}
@@ -198,7 +199,7 @@ import com.mdovideo.fluid.FluidEngine
                                 if(details)SelectionContainer{
                                     Column(horizontalAlignment=Alignment.CenterHorizontally){
                                         Text(if(joining)"Password della rete" else "Indirizzo Safari",style=MaterialTheme.typography.labelMedium,color=cs.onSurfaceVariant)
-                                        Text(if(joining)DirectHotspot.password else link,style=MaterialTheme.typography.bodySmall,textAlign=TextAlign.Center)
+                                        Text(if(joining)DirectHotspot.password else portalLink,style=MaterialTheme.typography.bodySmall,textAlign=TextAlign.Center)
                                     }
                                 }
                             }
@@ -213,7 +214,7 @@ import com.mdovideo.fluid.FluidEngine
                                     WebIcon(Icons.Default.PhoneIphone,54)
                                     Column(Modifier.weight(1f)){
                                         Text("Safari raggiunto",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
-                                        Text("Puoi inviare e ricevere file",color=cs.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
+                                        Text(if(direction=="receive")"Attendo i file dall’iPhone" else "Puoi inviare e ricevere file",color=cs.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
                                     }
                                     Icon(Icons.Default.CheckCircle,null,tint=cs.primary,modifier=Modifier.size(26.dp))
                                 }
@@ -224,6 +225,17 @@ import com.mdovideo.fluid.FluidEngine
                                     Text("Usa i "+pending.size+" file selezionati")
                                 }
                                 TextButton(onClick={step=2}){Text("Mostra QR Safari")}
+                            }
+                        }
+                    }
+                    if(direction=="receive")item{
+                        FluidEngine.Panel(Modifier.fillMaxWidth(),radius=20.dp){
+                            Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                                WebIcon(Icons.Default.Download)
+                                Column(Modifier.weight(1f)){
+                                    Text("Pronto a ricevere",fontWeight=FontWeight.Bold)
+                                    Text("Seleziona Invia sull’iPhone e accetta qui la richiesta.",color=cs.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
+                                }
                             }
                         }
                     }
