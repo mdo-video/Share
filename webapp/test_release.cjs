@@ -25,7 +25,15 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript','
     page.on('pageerror',e=>errors.push(String(e)));
     page.on('console',m=>{if(m.type()==='error'&&/Content Security Policy|Refused to (execute|apply)/i.test(m.text()))errors.push(m.text())});
     await page.goto(origin+'?v=6');
-    await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
+    // Poll using direct CDP evaluation, not waitForFunction's in-page eval.
+    // Keep the production CSP intact and require actual service worker control.
+    const deadline=Date.now()+30000;
+    let controlled=false;
+    do{
+      controlled=await page.evaluate(()=>navigator.serviceWorker.controller!==null);
+      if(!controlled)await new Promise(resolve=>setTimeout(resolve,100));
+    }while(!controlled&&Date.now()<deadline);
+    assert.ok(controlled,'Service worker failed to take control');
     await page.waitForLoadState('domcontentloaded');
     await page.locator('#sendMode').waitFor();
     assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(12, 32, 26)');
@@ -54,8 +62,10 @@ const types={'.html':'text/html; charset=utf-8','.js':'application/javascript','
     await page.locator('#backHome').click();
     await page.emulateMedia({colorScheme:'light'});
     assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(243, 247, 244)');
-    await page.evaluate(()=>document.fonts.ready);
-    assert.ok(await page.evaluate(()=>document.fonts.check('16px ShareRoboto')));
+    assert.ok(await page.evaluate(async()=>{
+      await document.fonts.ready;
+      return [...document.fonts].some(f=>f.family==='ShareRoboto'&&f.status==='loaded')&&document.fonts.check('16px ShareRoboto');
+    }),'Embedded Roboto must actually load');
     await page.screenshot({path:'web-check/home-light.png'});
     await page.locator('#navSettings').click();
     await page.locator('[data-choice=dark]').click();
