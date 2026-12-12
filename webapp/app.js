@@ -1,0 +1,60 @@
+'use strict';
+const $=id=>document.getElementById(id);
+let stream=null,raf=0,opening=false;
+function localSession(raw){
+  try{
+    const u=new URL(raw.trim()),parts=u.hostname.split('.').map(Number);
+    const local=parts.length===4&&(parts[0]===10||(parts[0]===192&&parts[1]===168)||(parts[0]===172&&parts[1]>=16&&parts[1]<=31));
+    if(u.protocol!=='http:'||!local||!u.port||u.username||u.password||u.search||u.hash||!/^\/[a-f0-9]{64}\/$/.test(u.pathname))return null;
+    return u.href;
+  }catch{return null}
+}
+function message(s){$('status').textContent=s}
+function stop(){
+  cancelAnimationFrame(raf);raf=0;
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  $('video').srcObject=null;$('scanner').hidden=true;
+}
+function openSession(raw){
+  const u=localSession(raw);
+  if(!u){message('Link non valido. Usa il secondo QR generato da MDO Share su Android.');return false}
+  stop();opening=true;
+  // Top-level navigation is intentional: HTTPS cannot reliably fetch an HTTP LAN endpoint.
+  // Never send the link or token to the hosting service or save it in persistent storage.
+  window.location.assign(u);return true;
+}
+async function scan(){
+  stop();opening=false;message('');
+  if(!navigator.mediaDevices?.getUserMedia||typeof jsQR!=='function'){
+    $('entry').hidden=false;message('Scanner non disponibile. Incolla il link o usa la fotocamera di iPhone.');return;
+  }
+  $('scanner').hidden=false;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280}},audio:false});
+    if($('scanner').hidden){stop();return}
+    const video=$('video');video.srcObject=stream;await video.play();
+    const canvas=$('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
+    let last=0;
+    function frame(t){
+      if(!stream||opening)return;
+      if(t-last>160&&video.readyState>=2){
+        last=t;const scale=Math.min(1,720/Math.max(video.videoWidth,video.videoHeight));
+        canvas.width=Math.max(1,Math.round(video.videoWidth*scale));canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+        ctx.drawImage(video,0,0,canvas.width,canvas.height);
+        const data=ctx.getImageData(0,0,canvas.width,canvas.height);
+        const qr=jsQR(data.data,data.width,data.height,{inversionAttempts:'dontInvert'});
+        if(qr){if(openSession(qr.data))return;message(qr.data.startsWith('WIFI:')?'Questo è il QR Wi-Fi: usa prima la fotocamera di iPhone per unirti alla rete.':'Inquadra il QR del link Share.')}
+      }
+      raf=requestAnimationFrame(frame);
+    }
+    raf=requestAnimationFrame(frame);
+  }catch{stop();$('entry').hidden=false;message('Fotocamera non disponibile. Consenti il permesso o incolla il link.')}
+}
+$('scan').onclick=scan;$('stop').onclick=stop;
+$('manual').onclick=()=>{$('entry').hidden=!$('entry').hidden;if(!$('entry').hidden)$('link').focus()};
+$('open').onclick=()=>openSession($('link').value);
+$('link').addEventListener('keydown',e=>{if(e.key==='Enter')openSession($('link').value)});
+window.addEventListener('pagehide',stop);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+if(matchMedia('(display-mode: standalone)').matches||navigator.standalone===true)$('install').hidden=true;
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>message('Cache offline non disponibile: apri Share con Internet almeno una volta.'));

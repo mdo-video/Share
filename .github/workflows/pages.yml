@@ -1,0 +1,50 @@
+name: Deploy Share Web App
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'webapp/**'
+      - '.github/workflows/pages.yml'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: share-pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare offline web app
+        run: |
+          python -m pip install Pillow==11.3.0
+          python webapp/make_icons.py
+          npm install --prefix /tmp/share-qr --ignore-scripts --no-audit --no-fund jsqr@1.4.0
+          cp /tmp/share-qr/node_modules/jsqr/dist/jsQR.js webapp/jsQR.js
+          cp /tmp/share-qr/node_modules/jsqr/LICENSE webapp/jsQR-LICENSE.txt
+          node --check webapp/app.js
+          node --check webapp/sw.js
+          python -m json.tool webapp/manifest.webmanifest >/dev/null
+          rm webapp/make_icons.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: webapp
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v5
+      - uses: actions/deploy-pages@v4
+        id: deployment
