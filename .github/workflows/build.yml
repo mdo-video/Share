@@ -63,7 +63,7 @@ jobs:
       - name: Extract and overlay reviewed source
         shell: bash
         run: |
-          unzip -q MDOShare.zip
+          python -m zipfile -e MDOShare.zip .
           cp -r source/. MDOShare/
           printf 'VERSION = "2.0.%s"\nREPO = "%s"\nTOKEN = ""\n' "$GITHUB_RUN_NUMBER" "$GITHUB_REPOSITORY" > MDOShare/windows/_version.py
       - name: Test protocol on Windows
