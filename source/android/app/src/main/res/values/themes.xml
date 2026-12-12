@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_bg">#0E0F14</color>
+    <style name="Theme.Share" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0E0F14</item>
+    </style>
+</resources>
