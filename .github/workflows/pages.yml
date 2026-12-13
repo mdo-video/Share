@@ -44,8 +44,9 @@ jobs:
       - name: Browser layout and offline regression
         run: |
           npm install --prefix /tmp/share-browser --ignore-scripts --no-audit --no-fund playwright@1.52.0
-          /tmp/share-browser/node_modules/.bin/playwright install --with-deps chromium
+          /tmp/share-browser/node_modules/.bin/playwright install --with-deps chromium webkit
           NODE_PATH=/tmp/share-browser/node_modules node webapp/test_release.cjs
+          NODE_PATH=/tmp/share-browser/node_modules node webapp/test_layout.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

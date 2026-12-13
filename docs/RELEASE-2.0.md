@@ -30,3 +30,7 @@ New native launcher resource with emerald background and bidirectional arrows; a
 
 ## Unified appearance
 Android saves Automatico / Chiaro / Scuro in app settings. Green/sage light palette and shared Roboto typography with the PWA and local transfer portal. Native dark palette unchanged. Browser choice passes via a nonsecret query parameter; file transfer and authentication protocol unchanged. Separate devices retain independent preferences.
+
+
+## Fluid — compatibilità responsive
+CSS condiviso del portale locale e della PWA: normalizzazione del ridimensionamento automatico del testo, rispetto delle safe area laterali, navigazione più compatta in orizzontale e ritorno a capo nei contenitori stretti. Nessun blocco dello zoom o cambiamento del protocollo. La CI aggiunge WebKit (simulazione iPhone) e più viewport Chromium con screenshot, controlli delle palette, overflow e navigazione. WebKit in CI non equivale a Safari su iPhone fisico. Il FluidEngine vendorizzato è verificato tramite blob Git, senza dipendenza dal repository Acqua durante la compilazione. Esiti del nuovo ciclo CI da verificare.

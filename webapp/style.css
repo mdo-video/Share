@@ -8,3 +8,11 @@
 /* Match native Compose dp geometry at a 384 CSS-pixel viewport. */
 header{margin-bottom:20px}header h1{font-size:30px;font-weight:700}header p{font-size:13px}#home>.actions{margin-bottom:12px}#home>.connect-row{margin:0 0 12px;min-height:78px;background:var(--panel);background:linear-gradient(145deg,color-mix(in srgb,var(--panel),var(--accent) 4%),var(--panel) 70%)}#home>.connect-row .grow{display:block;text-align:left}#home>.connect-row .grow strong,#home>.connect-row .subtitle{display:block;white-space:normal}#home>.section-title{margin:14px 0 12px}#home>section.panel:not(.compact){padding:16px;border-radius:20px;min-height:128px}#home>section.panel h3{line-height:1.35}#home .statusline{margin:12px 0;min-height:48px}.bottom-nav{padding:5px 4px;box-shadow:0 0 0 7px var(--bg)}.bottom-nav button{min-height:59px}.tile{min-height:146px}.tile .glyph svg{display:block}.tile strong{line-height:1.2}.tile span:not(.glyph){line-height:1.35}button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .theme-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px}.theme-options button{background:var(--panel);color:var(--muted);border:1px solid var(--line);font-size:13px;border-radius:16px;padding:8px 4px;min-height:44px;margin:0}.theme-options button[aria-pressed=true]{background:var(--high);color:var(--on-high);border-color:var(--accent);font-weight:700}@media(max-width:290px){.theme-options{grid-template-columns:1fr}}
+
+/* Consistent CSS typography across iOS Safari and Android Chrome; browser zoom remains available. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+main{padding-left:16px;padding-right:16px;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+.tile,.bottom-nav button{min-width:0}
+.tile strong,.tile span:not(.glyph),.bottom-nav button{overflow-wrap:anywhere}
+.bottom-nav{left:16px;right:16px;width:auto;transform:none;margin-inline:auto;left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right))}
+@media(max-height:500px) and (orientation:landscape){main{padding-bottom:calc(env(safe-area-inset-bottom) + 88px)}.bottom-nav button{min-height:44px;flex-direction:row;gap:6px}.bottom-nav button span{width:34px;height:30px}}

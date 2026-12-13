@@ -32,8 +32,7 @@ jobs:
           python3 tools/prepare_typography.py /tmp/share-roboto.zip /tmp/share-roboto-license.txt android
       - name: Verify canonical Fluid source
         run: |
-          curl --fail --location --silent --show-error --retry 2 "https://raw.githubusercontent.com/mdo-video/Acqua/616e179685d9d47cb42f95225c1f683db69587b7/design-system/compose/com/mdovideo/fluid/FluidEngine.kt" -o /tmp/FluidEngine.kt
-          cmp /tmp/FluidEngine.kt MDOShare/android/app/src/main/kotlin/com/mdovideo/fluid/FluidEngine.kt
+          test "$(git hash-object MDOShare/android/app/src/main/kotlin/com/mdovideo/fluid/FluidEngine.kt)" = "369541862f5ff6cff2c7daedd29226d832153b40"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36"
       - name: Compile signed Android APK
         run: gradle -p MDOShare/android testDebugUnitTest assembleRelease --no-daemon
