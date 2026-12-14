@@ -306,7 +306,7 @@ private fun ShareApp(themeMode:String,changeTheme:(String)->Unit){
     if(receiveChoice)AlertDialog(onDismissRequest={receiveChoice=false},containerColor=cs.surfaceContainerHigh,title={Text("Ricevi file")},text={
         Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
             Text("Da quale dispositivo vuoi ricevere?")
-            Button(onClick={receiveChoice=false;webDirection="receive";webPage=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.PhoneIphone,null);Spacer(Modifier.width(8.dp));Text("Da iPhone")}
+            Button(onClick={receiveChoice=false;webDirection="receive";webPage=true},modifier=Modifier.fillMaxWidth()){Icon(Icons.Default.PhoneIphone,null);Spacer(Modifier.width(8.dp));Text("Da browser (QR Code)")}
             OutlinedButton(onClick={receiveChoice=false;Engine.setVisible(ctx,true);message="Ricezione attiva. Apri Share sul mittente e seleziona questo dispositivo."},modifier=Modifier.fillMaxWidth()){Text("Da Android o PC")}
         }
     },confirmButton={TextButton(onClick={receiveChoice=false}){Text("Annulla")}})

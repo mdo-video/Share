@@ -46,7 +46,7 @@ function openSession(raw){
 async function scan(){
   stop();opening=false;message('');
   if(!navigator.mediaDevices?.getUserMedia||typeof jsQR!=='function'){
-    $('entry').hidden=false;message('Scanner non disponibile. Incolla il link o usa la fotocamera di iPhone.');return;
+    $('entry').hidden=false;message('Scanner non disponibile. Incolla il link o usa la fotocamera del dispositivo.');return;
   }
   $('scanner').hidden=false;
   try{
@@ -63,7 +63,7 @@ async function scan(){
         ctx.drawImage(video,0,0,canvas.width,canvas.height);
         const data=ctx.getImageData(0,0,canvas.width,canvas.height);
         const qr=jsQR(data.data,data.width,data.height,{inversionAttempts:'dontInvert'});
-        if(qr){if(openSession(qr.data))return;message(qr.data.startsWith('WIFI:')?'Questo è il QR Wi-Fi: usa prima la fotocamera di iPhone per unirti alla rete.':'Inquadra il QR del link Share.')}
+        if(qr){if(openSession(qr.data))return;message(qr.data.startsWith('WIFI:')?'Questo è il QR Wi-Fi: usa prima la fotocamera del dispositivo per unirti alla rete.':'Inquadra il QR del link Share.')}
       }
       raf=requestAnimationFrame(frame);
     }

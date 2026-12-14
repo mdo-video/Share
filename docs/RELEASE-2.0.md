@@ -34,3 +34,6 @@ Android saves Automatico / Chiaro / Scuro in app settings. Green/sage light pale
 
 ## Fluid — compatibilità responsive
 CSS condiviso del portale locale e della PWA: normalizzazione del ridimensionamento automatico del testo, rispetto delle safe area laterali, navigazione più compatta in orizzontale e ritorno a capo nei contenitori stretti. Nessun blocco dello zoom o cambiamento del protocollo. La CI aggiunge WebKit (simulazione iPhone) e più viewport Chromium con screenshot, controlli delle palette, overflow e navigazione. WebKit in CI non equivale a Safari su iPhone fisico. Il FluidEngine vendorizzato è verificato tramite blob Git, senza dipendenza dal repository Acqua durante la compilazione. Esiti del nuovo ciclo CI da verificare.
+
+## Condivisione via QR Code
+La voce Android «Condividi con QR Code (iPhone)» identifica la sessione web, utilizzabile anche da Android nel browser. I testi di invio, ricezione e connessione non sono più vincolati a Safari. Nessuna modifica al protocollo di trasferimento.
