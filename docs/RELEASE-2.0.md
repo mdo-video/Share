@@ -37,3 +37,6 @@ CSS condiviso del portale locale e della PWA: normalizzazione del ridimensioname
 
 ## Condivisione via QR Code
 La voce Android «Condividi con QR Code (iPhone)» identifica la sessione web, utilizzabile anche da Android nel browser. I testi di invio, ricezione e connessione non sono più vincolati a Safari. Nessuna modifica al protocollo di trasferimento.
+
+## Operazioni cronologia Android
+Pressione prolungata su trasferimento concluso o anteprima ricevuta, menu accessibile anche dai tre puntini: anteprima, apertura, condivisione Android, copia nome, dettagli e rimozione dalla cronologia con conferma. La rimozione non cancella i file, non interrompe trasferimenti attivi ed è persistente. Le operazioni sui file richiedono un URI ricevuto disponibile; nessuna modifica al protocollo.

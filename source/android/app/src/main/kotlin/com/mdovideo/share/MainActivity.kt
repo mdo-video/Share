@@ -13,6 +13,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.widget.Toast
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -333,13 +340,24 @@ private fun fmt(b:Long):String=when{
     b>=1024L->String.format(Locale.ITALY,"%.1f KB",b/1024.0)
     else->"$b B"
 }
+@OptIn(ExperimentalFoundationApi::class)
 @Composable private fun TransferCard(t:Transfer){
     val ctx=LocalContext.current
     val cs=MaterialTheme.colorScheme
+    var menu by remember(t.id){mutableStateOf(false)}
+    var selected by remember(t.id){mutableStateOf<PreviewFile?>(null)}
+    var preview by remember(t.id){mutableStateOf<PreviewFile?>(null)}
+    var details by remember(t.id){mutableStateOf(false)}
+    var remove by remember(t.id){mutableStateOf(false)}
+    val finished=t.state !in active
+    val single by produceState<PreviewFile?>(null,t.files,menu){
+        value=if(menu&&t.files.size==1)withContext(Dispatchers.IO){describeFile(ctx,Uri.parse(t.files.first()))}else null
+    }
+    fun showMenu(file:PreviewFile?=null){selected=file;menu=true}
     val p=if(t.state=="Completato")1f else if(t.size>0)(t.done.toDouble()/t.size).toFloat().coerceIn(0f,1f) else 0f
     FluidEngine.Panel(Modifier.fillMaxWidth(),radius=20.dp){
         Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).then(if(finished)Modifier.combinedClickable(onClick={showMenu()},onLongClick={showMenu()},onLongClickLabel="Operazioni trasferimento") else Modifier),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 FluidEngine.Ring(p,Modifier.size(52.dp)){
                     Icon(if(t.incoming)Icons.Default.Download else Icons.Default.Upload,null,tint=cs.primary,modifier=Modifier.size(20.dp))
                 }
@@ -349,14 +367,80 @@ private fun fmt(b:Long):String=when{
                     Text(t.state+(if(t.state=="In corso")" · "+(p*100).toInt()+"%" else ""),color=if(t.state=="Errore")cs.error else cs.primary,style=MaterialTheme.typography.labelMedium)
                 }
                 if(t.state in active)IconButton(onClick={Engine.cancel(t.id)}){Icon(Icons.Default.Close,"Annulla")}
+                else IconButton(onClick={showMenu()}){Icon(Icons.Default.MoreVert,"Operazioni trasferimento")}
             }
             if(t.state=="Attesa conferma")Text("Confronta il codice: "+t.code,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
             if(t.state=="In corso")FluidEngine.Meter(p,Modifier.fillMaxWidth())
             if(t.error.isNotBlank())Text(t.error,color=cs.error,style=MaterialTheme.typography.bodySmall)
             if(t.files.isNotEmpty()){
-                t.files.forEach{raw->key(raw){UriPreviewRow(Uri.parse(raw),"Ricevuto")}}
+                t.files.forEach{raw->key(raw){if(finished)HistoryFileRow(Uri.parse(raw),onPreview={preview=it},onMenu={showMenu(it)}) else UriPreviewRow(Uri.parse(raw),"Ricevuto")}}
             }
         }
+    }
+    if(menu&&finished){
+        val file=selected ?: single
+        val uris=selected?.let{listOf(it.uri)} ?: t.files.map(Uri::parse)
+        AlertDialog(onDismissRequest={menu=false},title={Text(selected?.name ?: t.name,maxLines=2,overflow=TextOverflow.Ellipsis)},text={
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())){
+                if(file!=null){
+                    HistoryAction(Icons.Default.Visibility,"Anteprima"){menu=false;preview=file}
+                    HistoryAction(Icons.Default.OpenInNew,"Apri con…"){menu=false;openFile(ctx,file)}
+                }
+                if(uris.isNotEmpty())HistoryAction(Icons.Default.Share,"Condividi nuovamente"){menu=false;shareHistoryFiles(ctx,uris)}
+                HistoryAction(Icons.Default.ContentCopy,"Copia nome"){
+                    menu=false;(ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Nome file",selected?.name ?: t.name));Toast.makeText(ctx,"Nome copiato",Toast.LENGTH_SHORT).show()
+                }
+                HistoryAction(Icons.Default.Info,"Dettagli trasferimento"){menu=false;details=true}
+                HorizontalDivider(Modifier.padding(vertical=4.dp))
+                HistoryAction(Icons.Default.DeleteOutline,"Rimuovi dalla cronologia",danger=true){menu=false;remove=true}
+            }
+        },confirmButton={TextButton(onClick={menu=false}){Text("Chiudi")}})
+    }
+    preview?.let{file->FilePreviewDialog(file){preview=null}}
+    if(details)AlertDialog(onDismissRequest={details=false},title={Text("Dettagli trasferimento")},text={
+        Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            Text(t.name,fontWeight=FontWeight.Bold)
+            Text((if(t.incoming)"Ricevuto da " else "Inviato a ")+t.peer)
+            Text("Dimensione: "+fmt(t.size));Text("File: "+t.count);Text("Stato: "+t.state)
+            if(t.error.isNotBlank())Text(t.error,color=cs.error)
+        }
+    },confirmButton={TextButton(onClick={details=false}){Text("Chiudi")}})
+    if(remove)AlertDialog(onDismissRequest={remove=false},title={Text("Rimuovere il trasferimento?")},text={Text("La voce e le anteprime saranno rimosse dalla cronologia. I file ricevuti resteranno sul dispositivo.")},confirmButton={TextButton(onClick={remove=false;Engine.removeHistory(t.id)}){Text("Rimuovi",color=cs.error)}},dismissButton={TextButton(onClick={remove=false}){Text("Annulla")}})
+}
+
+@Composable private fun HistoryAction(icon:androidx.compose.ui.graphics.vector.ImageVector,label:String,danger:Boolean=false,action:()->Unit){
+    val color=if(danger)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    TextButton(onClick=action,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+            Icon(icon,null,tint=color,modifier=Modifier.size(22.dp));Text(label,color=color,modifier=Modifier.weight(1f))
+        }
+    }
+}
+
+private fun shareHistoryFiles(ctx:android.content.Context,uris:List<Uri>){
+    if(uris.isEmpty())return
+    try{
+        val mime=uris.map{ctx.contentResolver.getType(it) ?: "application/octet-stream"}.distinct().singleOrNull() ?: "*/*"
+        val intent=Intent(if(uris.size==1)Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).setType(mime)
+        if(uris.size==1)intent.putExtra(Intent.EXTRA_STREAM,uris.first()) else intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM,ArrayList(uris))
+        intent.clipData=ClipData.newUri(ctx.contentResolver,"File Share",uris.first()).also{clip->uris.drop(1).forEach{clip.addItem(ClipData.Item(it))}}
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        ctx.startActivity(Intent.createChooser(intent,"Condividi file"))
+    }catch(_:Exception){Toast.makeText(ctx,"File non disponibile per la condivisione",Toast.LENGTH_SHORT).show()}
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable private fun HistoryFileRow(uri:Uri,onPreview:(PreviewFile)->Unit,onMenu:(PreviewFile)->Unit){
+    val ctx=LocalContext.current
+    val cs=MaterialTheme.colorScheme
+    val file by produceState(PreviewFile(uri,"File"),uri){value=withContext(Dispatchers.IO){describeFile(ctx,uri)}}
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).combinedClickable(onClick={onPreview(file)},onLongClick={onMenu(file)},onLongClickLabel="Operazioni file").padding(10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
+        FileThumbnail(file)
+        Column(Modifier.weight(1f)){
+            Text(file.name,fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis)
+            Text((if(file.size>=0)fmt(file.size)+" · " else "")+"Ricevuto",style=MaterialTheme.typography.labelSmall,color=cs.onSurfaceVariant)
+        }
+        Icon(Icons.Default.Visibility,"Anteprima",tint=cs.primary,modifier=Modifier.size(19.dp))
     }
 }
 

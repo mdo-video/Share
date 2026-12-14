@@ -412,6 +412,14 @@ object Engine {
     @Synchronized private fun finish(id:String,state:String,error:String=""){
         update(id){it.copy(state=state,error=error.take(240))}
         sockets.remove(id);cancelled.remove(id);ticks.remove(id)
+        persistHistory()
+    }
+    @Synchronized fun removeHistory(id:String){
+        // Never cancel active transfers or delete their stored content.
+        transfers=HistoryPolicy.remove(transfers,id,active)
+        persistHistory()
+    }
+    @Synchronized private fun persistHistory(){
         val finished=transfers.filter{it.state !in active}.take(100)
         transfers=transfers.filter{it.state in active}+finished
         val a=JSONArray()

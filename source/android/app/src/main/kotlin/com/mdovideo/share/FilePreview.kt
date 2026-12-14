@@ -170,7 +170,7 @@ private fun render(ctx:Context,f:PreviewFile,page:Int,edge:Int):PreviewPage?=try
     }
     FilePreviewRow(f,subtitle,remove)
 }
-private fun openFile(ctx:Context,f:PreviewFile){
+internal fun openFile(ctx:Context,f:PreviewFile){
     try{
         val intent=Intent(Intent.ACTION_VIEW).setDataAndType(f.uri,f.type.ifBlank{
             when(kind(f)){"pdf"->"application/pdf";"image"->"image/*";"video"->"video/*";"audio"->"audio/*";else->"*/*"}
