@@ -5,11 +5,16 @@ import java.io.IOException
 import java.io.EOFException
 import java.net.URLDecoder
 import java.util.Locale
+import java.security.MessageDigest
 
 internal data class WebRequest(val method:String,val target:String,val headers:Map<String,String>)
 
 internal object WebHttp {
     private const val MAX_HEADER=16384
+    // Fixed-length fingerprint for a snapshot of even very large batches.
+    fun batchId(ids:List<String>):String = MessageDigest.getInstance("SHA-256")
+        .digest(ids.joinToString(",").toByteArray(Charsets.UTF_8))
+        .joinToString(""){String.format(Locale.ROOT,"%02x",it.toInt() and 255)}
     fun request(input:InputStream):WebRequest {
         var count=0
         fun line():String {

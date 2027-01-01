@@ -57,6 +57,7 @@ import java.util.UUID
 import java.util.Locale
 
 private var sharedUris by mutableStateOf(emptyList<Uri>())
+private var quickRequestedUris by mutableStateOf(emptyList<Uri>())
 private val active=setOf("Preparazione","Connessione","Attesa conferma","In corso")
 
 class MainActivity:ComponentActivity(){
@@ -104,7 +105,11 @@ class MainActivity:ComponentActivity(){
             Intent.ACTION_SEND_MULTIPLE->(if(Build.VERSION.SDK_INT>=33)i.getParcelableArrayListExtra(Intent.EXTRA_STREAM,Uri::class.java)else i.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM))?:emptyList()
             else->emptyList()
         }.filter{it.scheme=="content"}
-        if(uris.isNotEmpty()){sharedUris=uris;return}
+        if(uris.isNotEmpty()){
+            sharedUris=uris
+            if(i.component?.className=="$packageName.QuickSendAlias")quickRequestedUris=uris
+            return
+        }
         if(i.action==Intent.ACTION_SEND){
             val text=i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
             if(!text.isNullOrBlank()){
@@ -112,6 +117,7 @@ class MainActivity:ComponentActivity(){
                 val f=File(dir,"Condivisione-"+UUID.randomUUID().toString().take(8)+".txt")
                 f.writeText(text)
                 sharedUris=listOf(FileProvider.getUriForFile(this,"$packageName.fileprovider",f))
+                if(i.component?.className=="$packageName.QuickSendAlias")quickRequestedUris=sharedUris
             }
         }
     }
@@ -126,6 +132,8 @@ private fun ShareApp(themeMode:String,changeTheme:(String)->Unit){
     var webPage by rememberSaveable{mutableStateOf(false)}
     var receiveChoice by rememberSaveable{mutableStateOf(false)}
     var webDirection by rememberSaveable{mutableStateOf("both")}
+    var quickUris by rememberSaveable{mutableStateOf(arrayListOf<Uri>())}
+    var quickGeneration by rememberSaveable{mutableStateOf(0)}
     var target by remember{mutableStateOf<Peer?>(null)}
     var ipDialog by remember{mutableStateOf(false)}
     var editName by remember{mutableStateOf(false)}
@@ -141,6 +149,16 @@ private fun ShareApp(themeMode:String,changeTheme:(String)->Unit){
             tab=0
         }
         target=null
+    }
+    fun startQuick(uris:List<Uri>){
+        if(uris.isEmpty())return
+        quickUris=ArrayList(uris);quickGeneration++;tab=0;webDirection="quick";webPage=true
+    }
+    val quickPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()){uris->
+        if(uris.isNotEmpty()){sharedUris=uris;startQuick(uris)}
+    }
+    LaunchedEffect(quickRequestedUris){
+        if(quickRequestedUris.isNotEmpty()){startQuick(quickRequestedUris);quickRequestedUris=emptyList()}
     }
     fun enableBackground(){
         try{ContextCompat.startForegroundService(ctx,Intent(ctx,ReceiveService::class.java))}
@@ -158,7 +176,9 @@ private fun ShareApp(themeMode:String,changeTheme:(String)->Unit){
     LaunchedEffect(Unit){update=Updater.check(ctx)}
     LaunchedEffect(sharedUris){if(sharedUris.isNotEmpty())tab=0}
     if(webPage){
-        WebShareScreen(sharedUris,{sharedUris=emptyList()},{webPage=false},webDirection)
+        if(webDirection=="quick")key(quickGeneration){
+            QuickSendScreen(quickUris,{if(sharedUris==quickUris)sharedUris=emptyList();quickUris=arrayListOf();webPage=false},{quickPicker.launch("*/*")})
+        }else WebShareScreen(sharedUris,{sharedUris=emptyList()},{webPage=false},webDirection)
     }else Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal=16.dp,vertical=8.dp)){
         update?.let{u->
             FluidEngine.Panel(Modifier.fillMaxWidth().padding(bottom=8.dp),radius=18.dp){
@@ -188,13 +208,15 @@ private fun ShareApp(themeMode:String,changeTheme:(String)->Unit){
                                 Text("Condividi con i dispositivi vicini",style=MaterialTheme.typography.bodyMedium,color=cs.onSurfaceVariant)
                             }
                         }
-                        Spacer(Modifier.height(12.dp))
+                    }
+                    item{WebShareEntry(sharedUris.size){if(sharedUris.isNotEmpty())startQuick(sharedUris)else quickPicker.launch("*/*")}}
+                    item{
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
-                            ShareActionTile("Invia","Foto, video e file",Icons.Outlined.Upload,Modifier.weight(1f),true){target=null;picker.launch("*/*")}
+                            ShareActionTile("Invia","Android e PC",Icons.Outlined.Upload,Modifier.weight(1f),true){target=null;picker.launch("*/*")}
                             ShareActionTile("Ricevi","Da un dispositivo",Icons.Outlined.Download,Modifier.weight(1f),false){receiveChoice=true}
                         }
                     }
-                    item{WebShareEntry{webDirection=if(sharedUris.isNotEmpty())"send" else "both";webPage=true}}
+                    item{TextButton(onClick={webDirection="both";webPage=true},modifier=Modifier.fillMaxWidth()){Text("Altre opzioni QR Code")}}
                     if(sharedUris.isNotEmpty())item{
                         FluidEngine.Panel(Modifier.fillMaxWidth(),radius=18.dp){
                             Column(Modifier.fillMaxWidth().padding(vertical=6.dp)){

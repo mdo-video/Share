@@ -44,15 +44,14 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import com.mdovideo.fluid.FluidEngine
 
-@Composable internal fun WebShareEntry(open:()->Unit){
+@Composable internal fun WebShareEntry(count:Int=0,open:()->Unit){
     val cs=MaterialTheme.colorScheme
-    val running=WebPortal.url.isNotEmpty()||DirectHotspot.starting||DirectHotspot.active
-    FluidEngine.Panel(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).clickable(onClick=open),radius=22.dp){
+    FluidEngine.Panel(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).clickable(onClick=open),radius=22.dp,hero=true){
         Row(Modifier.fillMaxWidth().padding(15.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(13.dp)){
             WebIcon(Icons.Default.PhoneIphone,48)
             Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
-                Text("Condividi con QR Code (iPhone)",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
-                Text(if(running)"Riprendi sessione" else "iPhone e Android da browser · anche offline",style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
+                Text("Invia a iPhone",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+                Text(if(count>0)"$count file selezionati · QR Code" else "Foto, video e file insieme · senza app su iPhone",style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
             }
             Icon(Icons.Default.ChevronRight,"Apri",tint=cs.primary)
         }

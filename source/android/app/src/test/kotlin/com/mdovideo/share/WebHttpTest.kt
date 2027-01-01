@@ -19,6 +19,14 @@ class WebHttpTest {
     @Test fun rejectsOversizedHeaders(){
         try{req("GET /a HTTP/1.1\r\nX-Test: "+"x".repeat(17000)+"\r\n\r\n");fail("oversized header accepted")}catch(_:IOException){}
     }
+    @Test fun batchIdSupportsLargeListsAndRejectsChanges(){
+        val ids=(0 until 1000).map{"00000000-0000-0000-0000-"+it.toString().padStart(12,'0')}
+        val token=WebHttp.batchId(ids)
+        assertEquals(64,token.length)
+        assertEquals(token,WebHttp.batchId(ids.toList()))
+        assertNotEquals(token,WebHttp.batchId(ids.dropLast(1)))
+        assertNotEquals(token,WebHttp.batchId(ids.reversed()))
+    }
     @Test fun namesAndRanges(){
         assertEquals("video 01.mov",WebHttp.name("name=video%2001.mov"))
         assertEquals(0L..999L,WebHttp.range(null,1000))
