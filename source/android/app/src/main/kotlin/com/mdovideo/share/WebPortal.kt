@@ -2,6 +2,8 @@ package com.mdovideo.share
 
 import android.content.Context
 import android.net.Uri
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +22,7 @@ internal class BrowserOffer(val name:String,val size:Long,val ip:String){
     val decision=CompletableFuture<Boolean>()
 }
 internal object WebPortal {
+    const val MAX_FILES=1000
     private const val MAX_SIZE=21474836480L
     private const val SESSION_MINUTES=30L
     private class Session(val ctx:Context,val server:ServerSocket,val token:String,val ip:String){
@@ -39,6 +42,7 @@ internal object WebPortal {
     var incoming by mutableStateOf<BrowserOffer?>(null);private set
     var busy by mutableStateOf(false);private set
     var transferred by mutableStateOf("");private set
+    var archiveSending by mutableStateOf(false);private set
     // Set only after an authorized browser successfully requests the file list.
     var browserReached by mutableStateOf(false);private set
 
@@ -48,6 +52,21 @@ internal object WebPortal {
             .flatMap{iface->iface.inetAddresses.toList().filterIsInstance<Inet4Address>().filter{it.isSiteLocalAddress}.map{it.hostAddress ?: ""}}
             .filter{it.isNotBlank()}.distinct()
     }catch(_:Exception){emptyList()}
+
+    // Only auto-select an actual Wi-Fi link, never a mobile/VPN interface.
+    fun preferredWifiAddress(ctx:Context):String? = try{
+        val cm=ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val allowed=addresses().toSet()
+        fun wifiAddresses(network:android.net.Network?):List<String>{
+            if(network==null)return emptyList()
+            val caps=cm.getNetworkCapabilities(network) ?: return emptyList()
+            if(!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN))return emptyList()
+            return cm.getLinkProperties(network)?.linkAddresses.orEmpty().map{it.address}
+                .filterIsInstance<Inet4Address>().mapNotNull{it.hostAddress}.filter{it in allowed}.distinct()
+        }
+        val preferred=wifiAddresses(cm.activeNetwork)
+        if(preferred.size==1)preferred.first() else cm.allNetworks.flatMap{wifiAddresses(it)}.distinct().singleOrNull()
+    }catch(_:Exception){null}
 
     @Synchronized fun openSession(context:Context,ip:String){
         closeSession()
@@ -61,7 +80,7 @@ internal object WebPortal {
     }
     @Synchronized fun closeSession(){
         val s=session
-        session=null;url="";files=emptyList();busy=false;transferred="";browserReached=false
+        session=null;url="";files=emptyList();busy=false;transferred="";browserReached=false;archiveSending=false
         incoming?.decision?.complete(false);incoming=null
         if(s!=null){
             try{s.server.close()}catch(_:Exception){}
@@ -81,13 +100,15 @@ internal object WebPortal {
         }catch(_:Exception){}
         finally{synchronized(this){if(session===s){closeSession();error="Sessione web terminata. Avviane una nuova.";android.os.Handler(android.os.Looper.getMainLooper()).post{if(DirectHotspot.active && url.isEmpty())DirectHotspot.stop("Sessione diretta terminata.")}}}}
     }
-    fun addFiles(ctx:Context,uris:List<Uri>){
+    @Synchronized fun addFiles(ctx:Context,uris:List<Uri>){
         val s=session ?: return
-        busy=true
+        if(busy || uris.isEmpty())return
+        if(uris.size>MAX_FILES-s.files.size){error="Massimo $MAX_FILES file per sessione. Seleziona un gruppo più piccolo.";return}
+        busy=true;error=""
         Thread({
             val added=mutableListOf<BrowserFile>();var failures=0
             try {
-                for(uri in uris.take(100)){
+                for(uri in uris){
                     try{
                         require(uri.scheme=="content")
                         var name="file";var size=-1L
@@ -101,8 +122,8 @@ internal object WebPortal {
                 }
                 synchronized(this){
                     if(session===s){
-                        s.files=(s.files+added).take(100);files=s.files
-                        error=if(failures>0)"Alcuni file non sono leggibili o superano 20 GiB." else ""
+                        s.files=s.files+added;files=s.files
+                        error=if(failures>0)"$failures file non disponibili: non leggibili o oltre 20 GiB." else ""
                     }
                 }
             }finally{if(session===s)busy=false}
@@ -118,8 +139,8 @@ internal object WebPortal {
             "X-Frame-Options: DENY\r\nContent-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src blob: data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'\r\n"+extra+"\r\n"
         out.write(h.toByteArray(StandardCharsets.US_ASCII))
     }
-    private fun respond(out:OutputStream,status:String,body:String,type:String="text/plain; charset=utf-8",head:Boolean=false){
-        val b=body.toByteArray(Charsets.UTF_8);headers(out,status,type,b.size.toLong());if(!head)out.write(b);out.flush()
+    private fun respond(out:OutputStream,status:String,body:String,type:String="text/plain; charset=utf-8",head:Boolean=false,extra:String=""){
+        val b=body.toByteArray(Charsets.UTF_8);headers(out,status,type,b.size.toLong(),extra);if(!head)out.write(b);out.flush()
     }
     private fun handle(s:Session,c:Socket){
         c.soTimeout=15000
@@ -142,8 +163,9 @@ internal object WebPortal {
                 }
                 route=="files" && r.method=="GET"->{
                     val a=JSONArray()
-                    s.files.forEach{f->a.put(JSONObject().put("id",f.id).put("name",f.name).put("size",f.size))}
-                    respond(out,"200 OK",a.toString(),"application/json; charset=utf-8")
+                    val snapshot=s.files
+                    snapshot.forEach{f->a.put(JSONObject().put("id",f.id).put("name",f.name).put("size",f.size))}
+                    respond(out,"200 OK",a.toString(),"application/json; charset=utf-8",extra="X-MDO-Batch: "+WebHttp.batchId(snapshot.map{it.id})+"\r\n")
                     if(session===s)browserReached=true
                 }
                 route=="download-all" && (r.method=="GET"||head)->archive(s,out,r,head)
@@ -162,19 +184,32 @@ internal object WebPortal {
     }
     private fun archive(s:Session,out:OutputStream,r:WebRequest,head:Boolean){
         // Keep the archive tied to the exact list that the browser displayed.
-        val ids=r.target.substringAfter('?',"").removePrefix("ids=").split(',')
-        if(ids.size !in 2..100 || ids.toSet().size!=ids.size ||
-            ids.any{!it.matches(Regex("[a-f0-9-]{36}"))}){
-            respond(out,"400 Bad Request","Elenco file non valido.",head=head);return
+        val query=r.target.substringAfter('?',"")
+        val current=s.files
+        val snapshot=if(query.startsWith("batch=")){
+            if(query.removePrefix("batch=")!=WebHttp.batchId(current.map{it.id})){
+                respond(out,"409 Conflict","L'elenco è cambiato: torna a Share e aggiorna.",head=head);return
+            }
+            current
+        }else{
+            // Compatibility with old cached browser pages.
+            val ids=query.removePrefix("ids=").split(',')
+            if(ids.size !in 2..100 || ids.toSet().size!=ids.size ||
+                ids.any{!it.matches(Regex("[a-f0-9-]{36}"))}){
+                respond(out,"400 Bad Request","Elenco file non valido.",head=head);return
+            }
+            val selection=current.associateBy{it.id}
+            val selected=ids.mapNotNull{selection[it]}
+            if(selected.size!=ids.size){
+                respond(out,"409 Conflict","L'elenco è cambiato: torna a Share e aggiorna.",head=head);return
+            }
+            selected
         }
-        val selection=s.files.associateBy{it.id}
-        val snapshot=ids.mapNotNull{selection[it]}
-        if(snapshot.size!=ids.size){
-            respond(out,"409 Conflict","L'elenco è cambiato: torna a Share e aggiorna.",head=head);return
-        }
+        if(snapshot.size !in 2..MAX_FILES){respond(out,"400 Bad Request","Nessun gruppo di file disponibile.",head=head);return}
         if(!head && !s.archiveBusy.compareAndSet(false,true)){
             respond(out,"409 Conflict","Un download ZIP è già in corso. Riprova al termine.");return
         }
+        if(!head && session===s){archiveSending=true;transferred="";error=""}
         try{
             // A real attachment download: no JavaScript Blob, no temporary archive, no lossy conversion.
             // Ignore Range for this generated stream; the individual downloads still support Range.
@@ -194,7 +229,7 @@ internal object WebPortal {
             // Do not emit the terminating HTTP chunk after any file or connection failure.
             if(session===s)error="Download ZIP interrotto. Riprova; verifica che tutti i file siano leggibili."
         }finally{
-            if(!head)s.archiveBusy.set(false)
+            if(!head){s.archiveBusy.set(false);if(session===s)archiveSending=false}
         }
     }
     private fun download(s:Session,c:Socket,out:OutputStream,r:WebRequest,f:BrowserFile,head:Boolean){
