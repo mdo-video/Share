@@ -20,10 +20,16 @@ main{padding-left:16px;padding-right:16px;padding-left:max(16px,env(safe-area-in
 .bottom-nav{left:16px;right:16px;width:auto;transform:none;margin-inline:auto;left:max(16px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right))}
 @media(max-height:500px) and (orientation:landscape){main{padding-bottom:calc(env(safe-area-inset-bottom) + 88px)}.bottom-nav button{min-height:44px;flex-direction:row;gap:6px}.bottom-nav button span{width:34px;height:30px}}
 
+html[data-quick=true] main{padding-bottom:32px;max-width:500px}
+html[data-quick=true] .tabs,html[data-quick=true] .bottom-nav,html[data-quick=true] #refresh,html[data-quick=true] #receiveIntro{display:none!important}
+html[data-quick=true] #receivePanel{padding:22px;border-radius:26px}
+html[data-quick=true] #fileSummary,html[data-quick=true] #quickSingleName{font-size:clamp(22px,6vw,32px);font-weight:700;color:var(--ink);line-height:1.2;overflow-wrap:anywhere;margin:12px 0}
+html[data-quick=true] #downloadAll,html[data-quick=true] #quickSingleLink{min-height:60px;font-size:17px;margin:18px 0 12px}
+#quickListToggle{margin-top:16px}
 </style></head>
 <body><main><header><div class="brand"><svg viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="19" fill="#0C201A"/><rect x="22" y="22" width="64" height="64" rx="18" fill="#214D3D"/><path d="M34 42H74 M63 31L74 42L63 53 M74 66H34 M45 55L34 66L45 77" stroke="#79E5BC" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></div><div><h1>Share</h1><p>Condividi con i dispositivi vicini</p></div></header><div id="portalHome"><nav class="tabs" aria-label="Direzione trasferimento"><button id="tabSend" class="tile send" aria-pressed="true"><span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m-6 6 6-6 6 6M4 20h16"/></svg></span><strong>Invia</strong><span>Ad Android</span></button><button id="tabReceive" class="tile receive" aria-pressed="false"><span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12m-6-6 6 6 6-6M4 20h16"/></svg></span><strong>Ricevi</strong><span>Da Android</span></button></nav><div class="statusline"><span class="dot"></span><span id="connectionStatus">Verifica connessione…</span></div>
 <section id="sendPanel"><h2>Invia ad Android</h2><p>Scegli foto, video o altri file. Conferma ogni richiesta sul telefono Android.</p><input id="pick" type="file" multiple aria-label="Seleziona file"><div id="selectedFiles"></div><button id="send">Invia file</button><button id="cancel" class="secondary" hidden>Annulla invio</button><progress id="progress" value="0" max="1"></progress><p id="status" class="status" role="status" aria-live="polite">Nessun trasferimento in corso.</p></section>
-<section id="receivePanel"><h2>Ricevi da Android</h2><p>Qui compaiono solo i file scelti sul telefono Android.</p><div id="bulkDownload" hidden><p id="fileSummary" role="status" aria-live="polite"></p><a id="downloadAll" class="button" download="MDO-Share.zip">Scarica tutti (.zip)</a><p class="small-text">Su iPhone trovi lo ZIP nell’app File: toccalo per estrarre tutti i file. Mantieni Share aperta su Android durante il download.</p></div><div id="files"><p>In attesa di file…</p></div><button id="refresh" class="secondary">Aggiorna elenco</button></section>
+<section id="receivePanel"><h2 id="receiveTitle">Ricevi da Android</h2><p id="receiveIntro">Qui compaiono solo i file scelti sul telefono Android.</p><p id="quickState" role="status" aria-live="polite" hidden>In attesa di file…</p><div id="quickSingle" hidden><p id="quickSingleName"></p><p id="quickSingleSize"></p><a id="quickSingleLink" class="button" download>Scarica file</a><p class="small-text">Trovi il file nei download di Safari. Mantieni Share aperta su Android.</p></div><div id="bulkDownload" hidden><p id="fileSummary" role="status" aria-live="polite"></p><a id="downloadAll" class="button" download="MDO-Share.zip">Scarica tutti (.zip)</a><p class="small-text">Su iPhone trovi lo ZIP nell’app File: toccalo per estrarre tutti i file. Mantieni Share aperta su Android durante il download.</p></div><button id="quickListToggle" class="secondary" aria-expanded="false" hidden>Mostra singoli file</button><div id="files"><p>In attesa di file…</p></div><button id="refresh" class="secondary">Aggiorna elenco</button></section>
 </div><div id="portalHistory" hidden><h2 class="page-title">Cronologia</h2><section class="panel" id="historyList"><p>Nessun trasferimento in questa pagina.</p></section></div><div id="portalSettings" hidden><h2 class="page-title">Impostazioni</h2><section class="panel"><h3>Aspetto</h3><p>Scegli il tema di Share.</p><div class="theme-options" role="group" aria-label="Tema"><button type="button" data-choice="auto" aria-pressed="true">Automatico</button><button type="button" data-choice="light" aria-pressed="false">Chiaro</button><button type="button" data-choice="dark" aria-pressed="false">Scuro</button></div></section><section class="panel"><h3>Sessione locale</h3><p>Usa una rete privata fidata. Questa connessione HTTP non è cifrata. Non condividere il link con altre persone.</p><p>Per terminare la rete, chiudi la sessione da Android.</p></section></div><nav class="bottom-nav" aria-label="Navigazione"><button id="portalNavHome" aria-current="page"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v12h5v-7h4v7h5V9"/></svg></span>Home</button><button id="portalNavHistory"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 6.7M3 12V6m0 6h6M12 7v5l-3 2"/></svg></span>Cronologia</button><button id="portalNavSettings"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 3-.8 2.4-2 .9-2.4-.8-2 3.5 1.7 1.9v2.2l-1.7 1.9 2 3.5 2.4-.8 2 .9.8 2.4h4l.8-2.4 2-.9 2.4.8 2-3.5-1.7-1.9v-2.2l1.7-1.9-2-3.5-2.4.8-2-.9L14 3z"/><circle cx="12" cy="12" r="3"/></svg></span>Impostazioni</button></nav></main>
 <script>
 const $=id=>document.getElementById(id);
@@ -46,7 +52,7 @@ const onThemeChange=()=>{if(themeChoice==='auto')applyTheme('auto')};
 if(darkMedia.addEventListener)darkMedia.addEventListener('change',onThemeChange);else darkMedia.addListener(onThemeChange);
 applyTheme(themeChoice);
 
-let xhr=null,stopped=false,sending=false,last='',historyEntries=[],thumbs=[];
+let xhr=null,stopped=false,sending=false,last='',historyEntries=[],thumbs=[],quickMode=false,detailsOpen=false,refreshSequence=0;
 function page(key){
  $('portalHome').hidden=key!=='Home';$('portalHistory').hidden=key!=='History';$('portalSettings').hidden=key!=='Settings';
  for(const k of ['Home','History','Settings']){if(k===key)$('portalNav'+k).setAttribute('aria-current','page');else $('portalNav'+k).removeAttribute('aria-current')}
@@ -68,36 +74,70 @@ function selections(){
 $('pick').addEventListener('change',selections);
 window.addEventListener('pagehide',()=>{thumbs.forEach(URL.revokeObjectURL);thumbs=[]});
 function setMode(mode){
- const send=mode!=='receive';$('sendPanel').hidden=!send;$('receivePanel').hidden=send;
+ quickMode=mode==='quick';detailsOpen=false;last='';
+ document.documentElement.dataset.quick=String(quickMode);
+ const send=mode==='send';$('sendPanel').hidden=!send;$('receivePanel').hidden=send;
  $('tabSend').setAttribute('aria-pressed',String(send));$('tabReceive').setAttribute('aria-pressed',String(!send));
+ $('receiveTitle').textContent=quickMode?'Ricevi i tuoi file':'Ricevi da Android';
+ $('files').hidden=quickMode;
+ $('quickSingle').hidden=true;$('quickListToggle').hidden=true;$('quickState').hidden=!quickMode;
+ if(quickMode)page('Home');
  if(!send)refresh();
 }
+$('quickListToggle').onclick=()=>{
+ detailsOpen=!detailsOpen;$('files').hidden=!detailsOpen;
+ $('quickListToggle').setAttribute('aria-expanded',String(detailsOpen));
+ $('quickListToggle').textContent=detailsOpen?'Nascondi singoli file':'Mostra singoli file';
+};
 $('tabSend').onclick=()=>{location.hash='send';setMode('send')};
 $('tabReceive').onclick=()=>{location.hash='receive';setMode('receive')};
 let bulkCount=0,bulkSize=0;
-$('downloadAll').addEventListener('click',()=>record(bulkCount+' file · MDO-Share.zip',bulkSize,'Download ZIP avviato'));
+$('downloadAll').addEventListener('click',()=>{record(bulkCount+' file · MDO-Share.zip',bulkSize,'Download ZIP avviato');if(quickMode){$('quickState').hidden=false;$('quickState').textContent='Download avviato. Controlla i download di Safari.'}});
+$('quickSingleLink').addEventListener('click',()=>{if(quickMode){$('quickState').hidden=false;$('quickState').textContent='Download avviato. Controlla i download di Safari.'}});
 const fmt=n=>n>=1073741824?(n/1073741824).toFixed(1)+' GB':n>=1048576?(n/1048576).toFixed(1)+' MB':n>=1024?(n/1024).toFixed(1)+' KB':n+' B';
 async function refresh(){
+  const sequence=++refreshSequence;
   try{
     const r=await fetch('files',{cache:'no-store'});if(!r.ok)throw Error();
-    const data=await r.json(),key=JSON.stringify(data);$('connectionStatus').textContent='Android raggiungibile';if(last===key)return;last=key;
+    const data=await r.json(),batch=r.headers.get('X-MDO-Batch'),key=JSON.stringify(data)+batch;
+    if(sequence!==refreshSequence)return;
+    $('connectionStatus').textContent='Android raggiungibile';if(last===key)return;last=key;
     const root=$('files');root.replaceChildren();
     bulkCount=data.length;bulkSize=data.reduce((sum,f)=>sum+f.size,0);
     $('bulkDownload').hidden=bulkCount<2;
+    $('quickSingle').hidden=!quickMode||bulkCount!==1;
+    $('quickState').hidden=!quickMode||bulkCount>0;
+    $('quickState').textContent='In attesa dei file da Android…';
+    $('quickListToggle').hidden=!quickMode||bulkCount<2;
+    $('quickListToggle').setAttribute('aria-expanded',String(detailsOpen));
+    $('quickListToggle').textContent=detailsOpen?'Nascondi singoli file':'Mostra singoli file';
+    root.hidden=quickMode&&(!detailsOpen||bulkCount<2);
     if(bulkCount>1){
       $('fileSummary').textContent=bulkCount+' file · '+fmt(bulkSize);
       $('downloadAll').textContent='Scarica tutti ('+bulkCount+') · ZIP';
-      $('downloadAll').href='download-all?ids='+data.map(f=>encodeURIComponent(f.id)).join(',');
+      // A fixed-length fingerprint avoids oversized URLs for large batches.
+      $('downloadAll').href='download-all?'+(batch&&/^[a-f0-9]{64}$/.test(batch)?'batch='+batch:'ids='+data.map(f=>encodeURIComponent(f.id)).join(','));
     }else $('downloadAll').removeAttribute('href');
+    if(quickMode&&bulkCount===1){
+      const f=data[0];$('quickSingleName').textContent=f.name;$('quickSingleSize').textContent=fmt(f.size);
+      $('quickSingleLink').href='download/'+encodeURIComponent(f.id);$('quickSingleLink').download=f.name;
+    }else $('quickSingleLink').removeAttribute('href');
     if(!data.length){const p=document.createElement('p');p.textContent='Nessun file ancora disponibile.';root.append(p)}
+    const fragment=document.createDocumentFragment();
     for(const f of data){
       const row=document.createElement('div');row.className='file';
       const name=document.createElement('strong');name.textContent=f.name;
       const p=document.createElement('p');p.className='small';p.textContent=fmt(f.size);
       const a=document.createElement('a');a.className=data.length>1?'button secondary':'button';a.href='download/'+encodeURIComponent(f.id);a.download=f.name;a.textContent='Scarica';a.addEventListener('click',()=>record(f.name,f.size,'Download avviato'));
-      row.append(name,p,a);root.append(row)
+      row.append(name,p,a);fragment.append(row)
     }
-  }catch(e){last='';$('bulkDownload').hidden=true;$('downloadAll').removeAttribute('href');$('connectionStatus').textContent='Sessione non raggiungibile';$('files').textContent='Sessione non raggiungibile. Controlla la rete e apri Share su Android.'}
+    root.append(fragment);
+  }catch(e){
+    if(sequence!==refreshSequence)return;
+    last='';$('bulkDownload').hidden=true;$('downloadAll').removeAttribute('href');$('quickSingle').hidden=true;$('quickSingleLink').removeAttribute('href');$('quickListToggle').hidden=true;
+    $('connectionStatus').textContent='Sessione non raggiungibile';$('files').textContent='Sessione non raggiungibile. Controlla la rete e apri Share su Android.';
+    $('quickState').hidden=!quickMode;$('quickState').textContent='Sessione non raggiungibile. Controlla la rete e apri Share su Android.';
+  }
 }
 function upload(file,index,total){
   return new Promise((resolve,reject)=>{
@@ -126,5 +166,5 @@ $('send').onclick=async()=>{
   finally{xhr=null;sending=false;$('send').disabled=false;$('pick').disabled=false;$('cancel').hidden=true}
 };
 $('cancel').onclick=()=>{stopped=true;if(xhr)xhr.abort()};
-$('refresh').onclick=refresh;setMode(location.hash==='#receive'?'receive':'send');refresh();window.addEventListener('hashchange',()=>setMode(location.hash==='#receive'?'receive':'send'));setInterval(()=>{if(!document.hidden)refresh()},2500);
+$('refresh').onclick=refresh;const modeFromHash=()=>location.hash==='#quick'?'quick':location.hash==='#receive'?'receive':'send';setMode(modeFromHash());if(modeFromHash()==='send')refresh();window.addEventListener('hashchange',()=>setMode(modeFromHash()));setInterval(()=>{if(!document.hidden)refresh()},2500);
 </script></body></html>
