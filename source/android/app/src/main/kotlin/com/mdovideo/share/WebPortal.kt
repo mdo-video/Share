@@ -27,6 +27,7 @@ internal object WebPortal {
         val url="http://"+host+"/"+token+"/"
         val sockets=ConcurrentHashMap.newKeySet<Socket>()
         val uploadBusy=AtomicBoolean(false)
+        val archiveBusy=AtomicBoolean(false)
         val workers=ThreadPoolExecutor(4,4,0L,TimeUnit.MILLISECONDS,ArrayBlockingQueue<Runnable>(8))
         val deadline=android.os.SystemClock.elapsedRealtime()+SESSION_MINUTES*60000
         @Volatile var files=emptyList<BrowserFile>()
@@ -111,8 +112,8 @@ internal object WebPortal {
         val s=session ?: return
         s.files=s.files.filter{it.id!=id};files=s.files
     }
-    private fun headers(out:OutputStream,status:String,type:String,length:Long,extra:String=""){
-        val h="HTTP/1.1 "+status+"\r\nContent-Type: "+type+"\r\nContent-Length: "+length+
+    private fun headers(out:OutputStream,status:String,type:String,length:Long?,extra:String=""){
+        val h="HTTP/1.1 "+status+"\r\nContent-Type: "+type+(if(length!=null)"\r\nContent-Length: "+length else "")+
             "\r\nConnection: close\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n"+
             "X-Frame-Options: DENY\r\nContent-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src blob: data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'\r\n"+extra+"\r\n"
         out.write(h.toByteArray(StandardCharsets.US_ASCII))
@@ -145,6 +146,7 @@ internal object WebPortal {
                     respond(out,"200 OK",a.toString(),"application/json; charset=utf-8")
                     if(session===s)browserReached=true
                 }
+                route=="download-all" && (r.method=="GET"||head)->archive(s,out,r,head)
                 route.startsWith("download/") && (r.method=="GET"||head)->{
                     val f=s.files.firstOrNull{it.id==route.removePrefix("download/")}
                     if(f==null){respond(out,"404 Not Found","File non più disponibile.");return}
@@ -157,6 +159,43 @@ internal object WebPortal {
                 else->respond(out,"404 Not Found","Pagina non trovata.")
             }
         }catch(_:Exception){ /* A closed or interrupted connection is handled by the transfer/storage layer. */ }
+    }
+    private fun archive(s:Session,out:OutputStream,r:WebRequest,head:Boolean){
+        // Keep the archive tied to the exact list that the browser displayed.
+        val ids=r.target.substringAfter('?',"").removePrefix("ids=").split(',')
+        if(ids.size !in 2..100 || ids.toSet().size!=ids.size ||
+            ids.any{!it.matches(Regex("[a-f0-9-]{36}"))}){
+            respond(out,"400 Bad Request","Elenco file non valido.",head=head);return
+        }
+        val selection=s.files.associateBy{it.id}
+        val snapshot=ids.mapNotNull{selection[it]}
+        if(snapshot.size!=ids.size){
+            respond(out,"409 Conflict","L'elenco è cambiato: torna a Share e aggiorna.",head=head);return
+        }
+        if(!head && !s.archiveBusy.compareAndSet(false,true)){
+            respond(out,"409 Conflict","Un download ZIP è già in corso. Riprova al termine.");return
+        }
+        try{
+            // A real attachment download: no JavaScript Blob, no temporary archive, no lossy conversion.
+            // Ignore Range for this generated stream; the individual downloads still support Range.
+            headers(out,"200 OK","application/zip",null,
+                "Content-Disposition: attachment; filename=\"MDO-Share.zip\"\r\n"+
+                "Accept-Ranges: none\r\nTransfer-Encoding: chunked\r\n")
+            out.flush()
+            if(head)return
+            val chunks=WebZip.ChunkedOutput(out)
+            val items=snapshot.map{f->WebZip.Item(f.name,f.size){
+                s.ctx.contentResolver.openInputStream(f.uri) ?: throw IOException("File non leggibile: "+f.name)
+            }}
+            WebZip.write(chunks,items){session===s}
+            chunks.finish()
+            if(session===s)transferred="Inviati al browser: "+snapshot.size+" file (ZIP)"
+        }catch(e:Exception){
+            // Do not emit the terminating HTTP chunk after any file or connection failure.
+            if(session===s)error="Download ZIP interrotto. Riprova; verifica che tutti i file siano leggibili."
+        }finally{
+            if(!head)s.archiveBusy.set(false)
+        }
     }
     private fun download(s:Session,c:Socket,out:OutputStream,r:WebRequest,f:BrowserFile,head:Boolean){
         val range=WebHttp.range(r.headers["range"],f.size)
