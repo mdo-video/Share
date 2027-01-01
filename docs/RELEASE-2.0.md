@@ -40,3 +40,6 @@ La voce Android «Condividi con QR Code (iPhone)» identifica la sessione web, u
 
 ## Operazioni cronologia Android
 Pressione prolungata su trasferimento concluso o anteprima ricevuta, menu accessibile anche dai tre puntini: anteprima, apertura, condivisione Android, copia nome, dettagli e rimozione dalla cronologia con conferma. La rimozione non cancella i file, non interrompe trasferimenti attivi ed è persistente. Le operazioni sui file richiedono un URI ricevuto disponibile; nessuna modifica al protocollo.
+
+## Download multiplo nel browser (iPhone e Android)
+Con due o più file disponibili, «Scarica tutti (N) · ZIP» avvia un unico download con dimensione totale dei file visibile. Lo ZIP contiene i file originali senza ricompressione di foto/video e viene prodotto in streaming da Android, senza archivio temporaneo né Blob JavaScript. Nomi duplicati vengono distinti con suffissi; i download singoli e HTTP Range restano disponibili. Su iPhone, aprire lo ZIP nell’app File per estrarlo. La sessione locale deve restare attiva; il download ZIP non supporta la ripresa parziale (si può riprovare). Compatibilità su iPhone fisico da verificare.
