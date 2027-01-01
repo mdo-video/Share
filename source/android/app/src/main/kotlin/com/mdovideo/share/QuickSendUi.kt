@@ -44,6 +44,10 @@ import com.mdovideo.fluid.FluidEngine
     val clipboard=LocalClipboardManager.current
     val link=WebPortal.url
     val running=link.isNotEmpty()||DirectHotspot.starting||DirectHotspot.active
+    var selection by rememberSaveable{mutableStateOf(ArrayList(uris))}
+    var pageQr by rememberSaveable{mutableStateOf(false)}
+    var showAgain by rememberSaveable{mutableStateOf(false)}
+    var selectionError by rememberSaveable{mutableStateOf("")}
     var autoTried by rememberSaveable{mutableStateOf(false)}
     var wifiUnavailable by rememberSaveable{mutableStateOf(false)}
     var ownsDirect by rememberSaveable{mutableStateOf(false)}
@@ -58,7 +62,7 @@ import com.mdovideo.fluid.FluidEngine
     var listOpen by rememberSaveable{mutableStateOf(false)}
     val ownLink=link.isNotEmpty()&&link==ownedLink
     val ownRunning=ownLink||(ownsDirect&&(DirectHotspot.starting||DirectHotspot.active))
-    val valid=uris.isNotEmpty()&&uris.size<=WebPortal.MAX_FILES
+    val valid=selection.isNotEmpty()&&selection.size<=WebPortal.MAX_FILES
 
     fun openWifi(address:String){
         ownsDirect=false;joinWifi=false
@@ -81,6 +85,24 @@ import com.mdovideo.fluid.FluidEngine
     val requestWifi=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
         if(granted)startDirect()else DirectHotspot.stop("Permesso Wi-Fi necessario per la rete diretta.")
     }
+    val morePicker=rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()){chosen->
+        if(chosen.isNotEmpty()){
+            if(chosen.size>WebPortal.MAX_FILES){selectionError="Seleziona al massimo ${WebPortal.MAX_FILES} file."}
+            else if(WebPortal.downloadProgress?.active==true||WebPortal.archiveSending){
+                selectionError="Attendi la fine dell’invio prima di cambiare i file."
+            }else{
+                selectionError=""
+                val rotated=WebPortal.restartSameNetwork(ctx)
+                if(rotated){
+                    selection=ArrayList(chosen);appliedLink="";ownedLink=WebPortal.url
+                    joinWifi=false;pageQr=false;showAgain=false;listOpen=false
+                }else if(WebPortal.url.isEmpty()){
+                    DirectHotspot.stop();ownsDirect=false;selection=ArrayList(chosen);ownedLink="";appliedLink=""
+                    pageQr=false;showAgain=false;tryWifi()
+                }else selectionError=WebPortal.error
+            }
+        }
+    }
     LaunchedEffect(Unit){
         if(!autoTried && valid){
             autoTried=true
@@ -93,7 +115,7 @@ import com.mdovideo.fluid.FluidEngine
     LaunchedEffect(link,ownedLink){
         if(valid&&link.isNotEmpty()&&link==ownedLink&&appliedLink!=link){
             appliedLink=link
-            WebPortal.addFiles(ctx,uris)
+            WebPortal.addFiles(ctx,selection)
         }
     }
     fun leave(){if(ownRunning)stopConfirm=true else back()}
@@ -106,6 +128,10 @@ import com.mdovideo.fluid.FluidEngine
     val files=if(ownLink)WebPortal.files else emptyList()
     val preparing=ownLink&&(appliedLink!=link||WebPortal.busy)
     val ready=ownLink&&!preparing&&files.isNotEmpty()
+    val progress=if(ownLink)WebPortal.downloadProgress else null
+    val sending=progress?.active==true||ownLink&&WebPortal.archiveSending
+    val done=progress?.state=="sent"&&!sending
+    LaunchedEffect(sending){if(sending)showAgain=false}
     Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal=18.dp,vertical=8.dp)){
         Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
             IconButton(onClick={leave()}){Icon(Icons.Default.ArrowBack,"Indietro")}
@@ -120,7 +146,7 @@ import com.mdovideo.fluid.FluidEngine
                             Icon(Icons.Default.Description,null,tint=cs.onPrimaryContainer)
                         }
                         Column(Modifier.weight(1f)){
-                            Text(if(ready)"${files.size} file pronti" else "${uris.size} file selezionati",fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge)
+                            Text(when{done->"${files.size} file inviati";ready&&files.size<selection.size->"${files.size} di ${selection.size} file pronti";ready->"${files.size} file pronti";else->"${selection.size} file selezionati"},fontWeight=FontWeight.Bold,style=MaterialTheme.typography.titleLarge)
                             if(ready)Text(quickSize(files.sumOf{it.size}),color=cs.onSurfaceVariant)
                             else Text("Foto, video e documenti originali",color=cs.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
                         }
@@ -146,41 +172,75 @@ import com.mdovideo.fluid.FluidEngine
                     }
                     ready->{
                         val joining=ownsDirect&&DirectHotspot.active&&joinWifi&&!WebPortal.browserReached
-                        val payload=if(joining)DirectHotspot.wifiQr else link+"#quick"
-                        FluidEngine.Panel(Modifier.fillMaxWidth(),radius=28.dp,hero=true){
-                            Column(Modifier.fillMaxWidth().padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
-                                Text(if(joining)"Collega l’iPhone" else "Scansiona con iPhone",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
-                                Text(if(joining)"Inquadra il QR e unisciti alla rete privata." else "Apri Fotocamera, inquadra il QR e scarica i file.",color=cs.onSurfaceVariant,textAlign=TextAlign.Center)
-                                QuickQr(payload,if(joining)"QR Wi-Fi privato" else "QR download file")
-                                if(joining){
-                                    Text(DirectHotspot.ssid,fontWeight=FontWeight.SemiBold)
-                                    Button(onClick={joinWifi=false},modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)){Text("iPhone connesso · Continua")}
-                                    Text("Se compare «Nessuna connessione Internet», resta collegato.",style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant,textAlign=TextAlign.Center)
-                                }else{
-                                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                                        if(WebPortal.browserReached)Icon(Icons.Default.CheckCircle,null,tint=cs.primary,modifier=Modifier.size(18.dp))
-                                        else CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp)
-                                        Text(if(WebPortal.browserReached)"iPhone collegato" else "In attesa dell’iPhone",style=MaterialTheme.typography.bodyMedium,color=cs.onSurfaceVariant)
-                                    }
-                                    if(WebPortal.archiveSending){
-                                        LinearProgressIndicator(Modifier.fillMaxWidth())
-                                        Text("Download ZIP in corso. Tieni Share aperta.",color=cs.onSurfaceVariant)
-                                    }
-                                    if(WebPortal.transferred.isNotBlank())Text(WebPortal.transferred,color=cs.primary,fontWeight=FontWeight.SemiBold)
-                                    TextButton(onClick={clipboard.setText(AnnotatedString(payload))}){Icon(Icons.Default.ContentCopy,null,modifier=Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text("Copia link")}
-                                    if(ownsDirect&&DirectHotspot.active&&!WebPortal.browserReached)TextButton(onClick={joinWifi=true}){Text("Mostra QR della rete")}
+                        val path=WebHttp.directPath(files.map{it.id})
+                        val payload=if(joining)DirectHotspot.wifiQr else if(pageQr||path==null)link+"#quick" else link+path
+                        if(sending){
+                            FluidEngine.Panel(Modifier.fillMaxWidth(),radius=28.dp,hero=true){
+                                Column(Modifier.fillMaxWidth().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)){
+                                    Icon(Icons.Default.Upload,null,tint=cs.primary,modifier=Modifier.size(44.dp))
+                                    Text("Invio in corso",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+                                    if(progress?.active==true&&progress.total>0){
+                                        Text("${(progress.fraction*100).toInt()}%",style=MaterialTheme.typography.displaySmall,fontWeight=FontWeight.Bold,color=cs.primary)
+                                        LinearProgressIndicator(progress={progress.fraction},modifier=Modifier.fillMaxWidth())
+                                        Text(quickSize(progress.sent)+" / "+quickSize(progress.total),color=cs.onSurfaceVariant)
+                                        if(progress.elapsedMs>=1000&&progress.sent>0){
+                                            val rate=(progress.sent.toDouble()*1000/progress.elapsedMs).toLong()
+                                            if(rate>0)Text(quickSize(rate)+"/s",color=cs.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
+                                        }
+                                    }else LinearProgressIndicator(Modifier.fillMaxWidth())
+                                    Text("Mantieni Share aperta fino al termine.",textAlign=TextAlign.Center,color=cs.onSurfaceVariant)
                                 }
                             }
-                        }
-                        Text("La qualità originale viene mantenuta. Usa una rete privata fidata e non condividere il QR.",style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
-                        TextButton(onClick={listOpen=!listOpen},modifier=Modifier.fillMaxWidth()){Text(if(listOpen)"Nascondi file" else "Mostra file selezionati")}
-                        if(listOpen)FluidEngine.Panel(Modifier.fillMaxWidth(),radius=20.dp){
-                            Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                                files.take(20).forEach{f->Text(f.name+" · "+quickSize(f.size),style=MaterialTheme.typography.bodySmall)}
-                                if(files.size>20)Text("+ altri ${files.size-20} file",color=cs.onSurfaceVariant)
+                            OutlinedButton(onClick={stopConfirm=true},modifier=Modifier.fillMaxWidth()){Text("Interrompi invio")}
+                        }else if(done&&!showAgain){
+                            FluidEngine.Panel(Modifier.fillMaxWidth(),radius=28.dp,hero=true){
+                                Column(Modifier.fillMaxWidth().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)){
+                                    Icon(Icons.Default.CheckCircle,null,tint=cs.primary,modifier=Modifier.size(66.dp))
+                                    Text("Invio completato",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+                                    Text("${progress?.count ?: files.size} file · "+quickSize(progress?.total ?: files.sumOf{it.size}),fontWeight=FontWeight.SemiBold)
+                                    Text("I dati sono stati inviati al browser. Controlla i download di Safari sull’iPhone.",color=cs.onSurfaceVariant,textAlign=TextAlign.Center)
+                                    Button(onClick={DirectHotspot.stop();back()},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text("Fatto")}
+                                    OutlinedButton(onClick={morePicker.launch("*/*")},modifier=Modifier.fillMaxWidth()){Text("Invia altri file")}
+                                    TextButton(onClick={showAgain=true}){Text("Mostra di nuovo il QR")}
+                                }
                             }
+                        }else{
+                            FluidEngine.Panel(Modifier.fillMaxWidth(),radius=28.dp,hero=true){
+                                Column(Modifier.fillMaxWidth().padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)){
+                                    Text(if(joining)"Collega l’iPhone" else if(pageQr)"Apri la pagina file" else "Scansiona e scarica",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
+                                    Text(if(joining)"Inquadra il QR e unisciti alla rete privata." else if(pageQr)"Inquadra il QR, poi tocca Scarica." else "Inquadra con Fotocamera e conferma il download in Safari.",color=cs.onSurfaceVariant,textAlign=TextAlign.Center)
+                                    QuickQr(payload,if(joining)"QR Wi-Fi privato" else "QR download file")
+                                    if(joining){
+                                        Text(DirectHotspot.ssid,fontWeight=FontWeight.SemiBold)
+                                        Button(onClick={joinWifi=false},modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)){Text("iPhone connesso · Continua")}
+                                        Text("Se compare «Nessuna connessione Internet», resta collegato.",style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant,textAlign=TextAlign.Center)
+                                    }else{
+                                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                            if(WebPortal.browserReached)Icon(Icons.Default.CheckCircle,null,tint=cs.primary,modifier=Modifier.size(18.dp))
+                                            else CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp)
+                                            Text(when{progress?.state=="error"->"Download interrotto · riprova";progress?.state=="partial"->"Trasferimento parziale";done->"Inviato · puoi scaricare di nuovo";WebPortal.browserReached->"iPhone collegato";else->"In attesa dell’iPhone"},style=MaterialTheme.typography.bodyMedium,color=cs.onSurfaceVariant)
+                                        }
+                                        if(progress==null&&WebPortal.transferred.isNotBlank())Text(WebPortal.transferred,color=cs.primary,style=MaterialTheme.typography.bodySmall)
+                                        Row(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){
+                                            TextButton(onClick={clipboard.setText(AnnotatedString(payload))}){Icon(Icons.Default.ContentCopy,null,modifier=Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text("Copia link")}
+                                            TextButton(onClick={pageQr=!pageQr}){Text(if(pageQr)"QR diretto" else "QR con elenco")}
+                                        }
+                                        if(ownsDirect&&DirectHotspot.active&&!WebPortal.browserReached)TextButton(onClick={joinWifi=true}){Text("Mostra QR della rete")}
+                                    }
+                                }
+                            }
+                            if(files.size<selection.size)Text("${selection.size-files.size} file non disponibili: controlla la selezione.",style=MaterialTheme.typography.bodySmall,color=cs.error)
+                            Text(if(files.size>1)"Un solo ZIP, qualità originale. Su iPhone estrailo dall’app File." else "Il file originale finisce nei download di Safari.",style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
+                            TextButton(onClick={listOpen=!listOpen},modifier=Modifier.fillMaxWidth()){Text(if(listOpen)"Nascondi file" else "Mostra file selezionati")}
+                            if(listOpen)FluidEngine.Panel(Modifier.fillMaxWidth(),radius=20.dp){
+                                Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                                    files.take(20).forEach{f->Text(f.name+" · "+quickSize(f.size),style=MaterialTheme.typography.bodySmall)}
+                                    if(files.size>20)Text("+ altri ${files.size-20} file",color=cs.onSurfaceVariant)
+                                }
+                            }
+                            if(done)Button(onClick={DirectHotspot.stop();back()},modifier=Modifier.fillMaxWidth()){Text("Fatto")}
+                            else OutlinedButton(onClick={stopConfirm=true},modifier=Modifier.fillMaxWidth()){Text("Termina invio")}
                         }
-                        OutlinedButton(onClick={stopConfirm=true},modifier=Modifier.fillMaxWidth()){Text("Termina invio")}
                     }
                     ownLink->{
                         Text("Nessun file leggibile. Scegli di nuovo i file.",color=cs.error)
@@ -207,11 +267,12 @@ import com.mdovideo.fluid.FluidEngine
                         }
                     }
                 }
+                if(selectionError.isNotBlank())Text(selectionError,color=cs.error,style=MaterialTheme.typography.bodySmall)
                 if(DirectHotspot.error.isNotBlank()&&ownsDirect)Text(DirectHotspot.error,color=cs.error,style=MaterialTheme.typography.bodySmall)
                 if(WebPortal.error.isNotBlank())Text(WebPortal.error,color=cs.error,style=MaterialTheme.typography.bodySmall)
             }
         }
-        if(ownRunning)Text("Connessione locale · 30 min · HTTP non cifrato",style=MaterialTheme.typography.labelSmall,color=cs.onSurfaceVariant,modifier=Modifier.padding(vertical=8.dp))
+        if(ownRunning)Text("Rete privata fidata · QR riservato · HTTP locale",style=MaterialTheme.typography.labelSmall,color=cs.onSurfaceVariant,modifier=Modifier.padding(vertical=8.dp))
     }
     if(stopConfirm)AlertDialog(onDismissRequest={stopConfirm=false},title={Text("Terminare l’invio?")},text={Text("Il QR scadrà e gli eventuali download in corso verranno interrotti.")},confirmButton={Button(onClick={stopConfirm=false;DirectHotspot.stop();back()}){Text("Termina")}},dismissButton={TextButton(onClick={stopConfirm=false}){Text("Continua")}})
     if(manual)AlertDialog(onDismissRequest={manual=false},title={Text("Rete locale")},text={
@@ -230,7 +291,7 @@ import com.mdovideo.fluid.FluidEngine
         Bitmap.createBitmap(pixels,matrix.width,matrix.height,Bitmap.Config.ARGB_8888).asImageBitmap()
     }
     Box(Modifier.clip(RoundedCornerShape(18.dp)).background(Color.White).padding(10.dp)){
-        Image(qr,contentDescription=description,modifier=Modifier.size(216.dp))
+        Image(qr,contentDescription=description,modifier=Modifier.size(228.dp))
     }
 }
 
