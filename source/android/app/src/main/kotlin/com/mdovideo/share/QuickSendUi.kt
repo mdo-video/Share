@@ -45,6 +45,7 @@ import com.mdovideo.fluid.FluidEngine
     val link=WebPortal.url
     val running=link.isNotEmpty()||DirectHotspot.starting||DirectHotspot.active
     var autoTried by rememberSaveable{mutableStateOf(false)}
+    var wifiUnavailable by rememberSaveable{mutableStateOf(false)}
     var ownsDirect by rememberSaveable{mutableStateOf(false)}
     var ownedLink by rememberSaveable{mutableStateOf("")}
     var appliedLink by rememberSaveable{mutableStateOf("")}
@@ -68,6 +69,7 @@ import com.mdovideo.fluid.FluidEngine
         if(!valid)return
         autoTried=true
         val address=WebPortal.preferredWifiAddress(ctx)
+        wifiUnavailable=address==null
         if(address!=null)openWifi(address)
     }
     fun startDirect(){
@@ -194,10 +196,11 @@ import com.mdovideo.fluid.FluidEngine
                             Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                                 Text("Collega i dispositivi",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
                                 Text("Se siete sullo stesso Wi-Fi privato, Share prepara subito il QR. Altrimenti crea una rete diretta.",color=cs.onSurfaceVariant)
-                                Button(onClick={tryWifi()},modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)){Text("Riprova Wi-Fi")}
-                                OutlinedButton(onClick={
+                                if(wifiUnavailable)Text("Nessuna rete Wi-Fi utilizzabile rilevata.",color=cs.onSurfaceVariant,style=MaterialTheme.typography.bodySmall)
+                                Button(onClick={
                                     if(ContextCompat.checkSelfPermission(ctx,wifiPermission)==PackageManager.PERMISSION_GRANTED)startDirect()else requestWifi.launch(wifiPermission)
-                                },modifier=Modifier.fillMaxWidth()){Text("Crea rete diretta")}
+                                },modifier=Modifier.fillMaxWidth().heightIn(min=50.dp)){Text("Crea rete diretta")}
+                                OutlinedButton(onClick={tryWifi()},modifier=Modifier.fillMaxWidth()){Text("Riprova Wi-Fi")}
                                 Text("La rete diretta è privata ma senza Internet e potrebbe disconnettere il Wi-Fi attuale.",style=MaterialTheme.typography.bodySmall,color=cs.onSurfaceVariant)
                                 TextButton(onClick={options=WebPortal.addresses();ip=options.singleOrNull()?:"";manual=true}){Text("Altra rete / hotspot")}
                             }
