@@ -52,7 +52,9 @@ public final class WebZipRegression {
         }
         ByteArrayOutputStream wire = new ByteArrayOutputStream();
         WebZip.ChunkedOutput chunks = new WebZip.ChunkedOutput(wire);
-        WebZip.write(chunks, items, () -> true);
+        long[] reported = {0};
+        WebZip.write(chunks, items, () -> true, n -> {check(n >= reported[0], "Progress not monotonic"); reported[0] = n;});
+        check(reported[0] == items.stream().mapToLong(item -> item.size).sum(), "Progress total does not match original bytes");
         chunks.finish();
         byte[] archive = decode(wire.toByteArray());
         Path path = Paths.get(args[0]);
