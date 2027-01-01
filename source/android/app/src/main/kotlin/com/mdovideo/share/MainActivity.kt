@@ -64,7 +64,8 @@ class MainActivity:ComponentActivity(){
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
         Engine.start(applicationContext)
-        handleShare(intent)
+        // The quick screen restores its batch/QR on configuration changes; do not replay the alias intent.
+        if(savedInstanceState==null || (sharedUris.isEmpty() && intent?.component?.className!="$packageName.QuickSendAlias"))handleShare(intent)
         setContent{
             val appearance=getSharedPreferences("share_appearance",android.content.Context.MODE_PRIVATE)
             var themeMode by remember{mutableStateOf(appearance.getString("theme","auto")?.takeIf{it in listOf("auto","light","dark")} ?: "auto")}
