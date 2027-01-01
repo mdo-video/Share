@@ -19,6 +19,17 @@ class WebHttpTest {
     @Test fun rejectsOversizedHeaders(){
         try{req("GET /a HTTP/1.1\r\nX-Test: "+"x".repeat(17000)+"\r\n\r\n");fail("oversized header accepted")}catch(_:IOException){}
     }
+    @Test fun directQrIsSnapshotBoundAndProgressIsHonest(){
+        val ids=listOf("00000000-0000-0000-0000-000000000001","00000000-0000-0000-0000-000000000002")
+        assertNull(WebHttp.directPath(emptyList()))
+        assertEquals("download-now?batch="+WebHttp.batchId(ids),WebHttp.directPath(ids))
+        assertNotEquals(WebHttp.directPath(ids),WebHttp.directPath(ids.take(1)))
+        val staged=BrowserProgress("sending",100L,100L,1000L,2,true)
+        assertTrue(staged.active);assertTrue(staged.fraction<1f)
+        assertEquals(1f,staged.copy(state="sent").fraction,0f)
+        assertFalse(staged.copy(state="error").active)
+        assertTrue(staged.copy(state="partial",full=false).fraction<1f)
+    }
     @Test fun batchIdSupportsLargeListsAndRejectsChanges(){
         val ids=(0 until 1000).map{"00000000-0000-0000-0000-"+it.toString().padStart(12,'0')}
         val token=WebHttp.batchId(ids)

@@ -15,6 +15,7 @@ internal object WebHttp {
     fun batchId(ids:List<String>):String = MessageDigest.getInstance("SHA-256")
         .digest(ids.joinToString(",").toByteArray(Charsets.UTF_8))
         .joinToString(""){String.format(Locale.ROOT,"%02x",it.toInt() and 255)}
+    fun directPath(ids:List<String>):String? = if(ids.isEmpty())null else "download-now?batch="+batchId(ids)
     fun request(input:InputStream):WebRequest {
         var count=0
         fun line():String {

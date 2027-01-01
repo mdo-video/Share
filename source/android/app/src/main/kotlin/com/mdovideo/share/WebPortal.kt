@@ -18,6 +18,10 @@ import java.util.concurrent.*
 import java.util.concurrent.atomic.AtomicBoolean
 
 internal data class BrowserFile(val id:String,val name:String,val size:Long,val uri:Uri)
+internal data class BrowserProgress(val state:String,val sent:Long,val total:Long,val elapsedMs:Long,val count:Int,val full:Boolean){
+    val active:Boolean get()=state=="sending"
+    val fraction:Float get()=if(state=="sent")1f else if(total>0)(sent.toDouble()/total).toFloat().coerceIn(0f,.99f) else 0f
+}
 internal class BrowserOffer(val name:String,val size:Long,val ip:String){
     val decision=CompletableFuture<Boolean>()
 }
@@ -31,6 +35,7 @@ internal object WebPortal {
         val sockets=ConcurrentHashMap.newKeySet<Socket>()
         val uploadBusy=AtomicBoolean(false)
         val archiveBusy=AtomicBoolean(false)
+        var progressOwner:ProgressReporter?=null
         val workers=ThreadPoolExecutor(4,4,0L,TimeUnit.MILLISECONDS,ArrayBlockingQueue<Runnable>(8))
         val deadline=android.os.SystemClock.elapsedRealtime()+SESSION_MINUTES*60000
         @Volatile var files=emptyList<BrowserFile>()
@@ -43,7 +48,8 @@ internal object WebPortal {
     var busy by mutableStateOf(false);private set
     var transferred by mutableStateOf("");private set
     var archiveSending by mutableStateOf(false);private set
-    // Set only after an authorized browser successfully requests the file list.
+    var downloadProgress by mutableStateOf<BrowserProgress?>(null);private set
+    // Set after an authorized browser requests files or begins a download.
     var browserReached by mutableStateOf(false);private set
 
     fun addresses():List<String> = try {
@@ -78,9 +84,18 @@ internal object WebPortal {
             Thread({accept(s)},"mdoshare-web").apply{isDaemon=true;start()}
         }catch(e:Exception){error=e.message ?: "Impossibile avviare Web Share"}
     }
+    /** Rotate the opaque session link, keeping the existing Wi-Fi/hotspot connection. */
+    @Synchronized fun restartSameNetwork(context:Context):Boolean {
+        val s=session ?: return false
+        if(s.progressOwner!=null || s.archiveBusy.get() || s.uploadBusy.get()){
+            error="Attendi la fine del trasferimento in corso.";return false
+        }
+        openSession(context,s.ip)
+        return url.isNotEmpty()
+    }
     @Synchronized fun closeSession(){
         val s=session
-        session=null;url="";files=emptyList();busy=false;transferred="";browserReached=false;archiveSending=false
+        session=null;url="";files=emptyList();busy=false;transferred="";browserReached=false;archiveSending=false;downloadProgress=null
         incoming?.decision?.complete(false);incoming=null
         if(s!=null){
             try{s.server.close()}catch(_:Exception){}
@@ -133,6 +148,32 @@ internal object WebPortal {
         val s=session ?: return
         s.files=s.files.filter{it.id!=id};files=s.files
     }
+    private class ProgressReporter(val session:Session,val total:Long,val count:Int,val full:Boolean){
+        private val start=android.os.SystemClock.elapsedRealtime()
+        private var lastUpdate=start
+        private var bytes=0L
+        fun report(value:Long){
+            bytes=value.coerceIn(0L,total)
+            val now=android.os.SystemClock.elapsedRealtime()
+            if(now-lastUpdate>=250 || bytes==total){lastUpdate=now;WebPortal.publish(this,"sending",bytes,now-start)}
+        }
+        fun complete(){WebPortal.publish(this,if(full)"sent" else "partial",total,android.os.SystemClock.elapsedRealtime()-start)}
+        fun fail(){WebPortal.publish(this,"error",bytes,android.os.SystemClock.elapsedRealtime()-start)}
+    }
+    @Synchronized private fun beginProgress(s:Session,total:Long,count:Int,full:Boolean):ProgressReporter? {
+        if(session!==s || s.progressOwner!=null)return null
+        val reporter=ProgressReporter(s,total,count,full)
+        s.progressOwner=reporter
+        downloadProgress=BrowserProgress("sending",0,total,0,count,full)
+        transferred="";error=""
+        return reporter
+    }
+    @Synchronized private fun publish(reporter:ProgressReporter,state:String,sent:Long,elapsed:Long){
+        val s=reporter.session
+        if(session!==s || s.progressOwner!==reporter)return
+        downloadProgress=BrowserProgress(state,sent,reporter.total,elapsed,reporter.count,reporter.full)
+        if(state!="sending")s.progressOwner=null
+    }
     private fun headers(out:OutputStream,status:String,type:String,length:Long?,extra:String=""){
         val h="HTTP/1.1 "+status+"\r\nContent-Type: "+type+(if(length!=null)"\r\nContent-Length: "+length else "")+
             "\r\nConnection: close\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n"+
@@ -167,6 +208,14 @@ internal object WebPortal {
                     snapshot.forEach{f->a.put(JSONObject().put("id",f.id).put("name",f.name).put("size",f.size))}
                     respond(out,"200 OK",a.toString(),"application/json; charset=utf-8",extra="X-MDO-Batch: "+WebHttp.batchId(snapshot.map{it.id})+"\r\n")
                     if(session===s)browserReached=true
+                }
+                route=="download-now" && (r.method=="GET"||head)->{
+                    val snapshot=s.files
+                    if(snapshot.isEmpty() || r.target.substringAfter('?',"")!="batch="+WebHttp.batchId(snapshot.map{it.id})){
+                        respond(out,"409 Conflict","QR non più valido. Scansiona il nuovo QR su Android.",head=head);return
+                    }
+                    if(snapshot.size==1)download(s,c,out,r,snapshot.first(),head)
+                    else archive(s,out,r,head)
                 }
                 route=="download-all" && (r.method=="GET"||head)->archive(s,out,r,head)
                 route.startsWith("download/") && (r.method=="GET"||head)->{
@@ -209,7 +258,8 @@ internal object WebPortal {
         if(!head && !s.archiveBusy.compareAndSet(false,true)){
             respond(out,"409 Conflict","Un download ZIP è già in corso. Riprova al termine.");return
         }
-        if(!head && session===s){archiveSending=true;transferred="";error=""}
+        if(!head && session===s){archiveSending=true;transferred="";error="";browserReached=true}
+        val progress=if(head)null else beginProgress(s,snapshot.sumOf{it.size},snapshot.size,true)
         try{
             // A real attachment download: no JavaScript Blob, no temporary archive, no lossy conversion.
             // Ignore Range for this generated stream; the individual downloads still support Range.
@@ -222,10 +272,12 @@ internal object WebPortal {
             val items=snapshot.map{f->WebZip.Item(f.name,f.size){
                 s.ctx.contentResolver.openInputStream(f.uri) ?: throw IOException("File non leggibile: "+f.name)
             }}
-            WebZip.write(chunks,items){session===s}
+            WebZip.write(chunks,items,{session===s},{n->progress?.report(n)})
             chunks.finish()
+            progress?.complete()
             if(session===s)transferred="Inviati al browser: "+snapshot.size+" file (ZIP)"
         }catch(e:Exception){
+            progress?.fail()
             // Do not emit the terminating HTTP chunk after any file or connection failure.
             if(session===s)error="Download ZIP interrotto. Riprova; verifica che tutti i file siano leggibili."
         }finally{
@@ -244,22 +296,34 @@ internal object WebPortal {
         val extra="Content-Disposition: attachment; filename=\""+safeAscii+"\"; filename*=UTF-8''"+encoded+"\r\nAccept-Ranges: bytes\r\n"+
             (if(partial)"Content-Range: bytes "+range.first+"-"+range.last+"/"+f.size+"\r\n" else "")
         if(head){headers(out,if(partial)"206 Partial Content" else "200 OK","application/octet-stream",count,extra);out.flush();return}
-        val input=s.ctx.contentResolver.openInputStream(f.uri) ?: run{respond(out,"404 Not Found","File non leggibile.");return}
-        c.soTimeout=45000
-        input.use{stream->
-            var skip=range.first
-            while(skip>0){val n=stream.skip(skip);if(n>0)skip-=n else{if(stream.read()<0)throw EOFException();skip--}}
-            headers(out,if(partial)"206 Partial Content" else "200 OK","application/octet-stream",count,extra)
-            val b=ByteArray(256*1024);var left=count
-            while(left>0){
-                if(session!==s)throw IOException("Sessione terminata")
-                val n=stream.read(b,0,minOf(left,b.size.toLong()).toInt())
-                if(n<0)throw EOFException()
-                if(n>0){out.write(b,0,n);left-=n}
+        val full=range.first==0L&&count==f.size
+        // Do not turn tiny Safari Range probes into a false completed transfer.
+        val progress=if(session===s&&s.files.size==1&&(full||count>32768L))beginProgress(s,count,1,full)else null
+        if(session===s)browserReached=true
+        try{
+            val input=s.ctx.contentResolver.openInputStream(f.uri) ?: run{
+                progress?.fail();respond(out,"404 Not Found","File non leggibile.");return
             }
-            out.flush()
+            c.soTimeout=45000
+            input.use{stream->
+                var skip=range.first
+                while(skip>0){val n=stream.skip(skip);if(n>0)skip-=n else{if(stream.read()<0)throw EOFException();skip--}}
+                headers(out,if(partial)"206 Partial Content" else "200 OK","application/octet-stream",count,extra)
+                val b=ByteArray(256*1024);var left=count
+                while(left>0){
+                    if(session!==s)throw IOException("Sessione terminata")
+                    val n=stream.read(b,0,minOf(left,b.size.toLong()).toInt())
+                    if(n<0)throw EOFException()
+                    if(n>0){out.write(b,0,n);left-=n;progress?.report(count-left)}
+                }
+                out.flush()
+            }
+            progress?.complete()
+            if(session===s && full)transferred="Inviato al browser: "+f.name
+        }catch(e:Exception){
+            progress?.fail()
+            if(session===s&&progress!=null)error="Download interrotto. Scansiona di nuovo il QR o riprova."
         }
-        if(session===s && !partial)transferred="Inviato al browser: "+f.name
     }
     private fun upload(s:Session,c:Socket,inp:InputStream,out:OutputStream,r:WebRequest){
         val size=r.headers["content-length"]?.toLongOrNull()
