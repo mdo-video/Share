@@ -2,12 +2,14 @@ const { chromium, webkit, devices } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
+const crypto = require('node:crypto');
 const portal = fs.readFileSync('source/android/app/src/main/assets/web_share.html');
 const archive = fs.readFileSync(process.argv[2]);
 const files = Array.from({length:86}, (_,i) => ({
   id: '00000000-0000-0000-0000-'+String(i).padStart(12,'0'),
   name:'foto-'+i+'.jpg',size:1024*(i+1)
 }));
+const batchId=list=>crypto.createHash('sha256').update(list.map(f=>f.id).join(',')).digest('hex');
 let visible=files, bulkRequests=0, individualRequests=0, failList=false;
 const server=http.createServer((req,res)=>{
   const u=new URL(req.url,'http://localhost');
@@ -19,10 +21,10 @@ const server=http.createServer((req,res)=>{
   if(u.pathname==='/token/files'){
     res.setHeader('Cache-Control','no-store');
     if(failList){res.writeHead(503);return res.end();}
-    res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(visible));
+    res.setHeader('Content-Type','application/json');res.setHeader('X-MDO-Batch',batchId(visible));return res.end(JSON.stringify(visible));
   }
   if(u.pathname==='/token/download-all'){
-    assert.equal(u.searchParams.get('ids'),files.map(f=>f.id).join(','));
+    assert.equal(u.searchParams.get('batch'),batchId(files));
     if(req.method!=='HEAD')bulkRequests++;
     res.writeHead(200,{'Content-Type':'application/zip','Content-Disposition':'attachment; filename="MDO-Share.zip"','Transfer-Encoding':'chunked','Accept-Ranges':'none'});
     if(req.method==='HEAD')return res.end();
@@ -43,12 +45,18 @@ const server=http.createServer((req,res)=>{
     const page=await context.newPage(),errors=[];
     page.on('pageerror',e=>errors.push(String(e)));
     const origin='http://127.0.0.1:'+server.address().port+'/token/';
-    await page.goto(origin+'#receive');
+    await page.goto(origin+'#quick');
     const all=page.locator('#downloadAll');
     await all.waitFor();
     assert.match(await all.textContent(),/Scarica tutti \(86\).*ZIP/);
     assert.match(await page.locator('#fileSummary').textContent(),/86 file/);
     assert.equal(await page.locator('#files a').count(),86);
+    assert.equal(await page.locator('#files').isVisible(),false);
+    assert.equal(await page.locator('.tabs').isVisible(),false);
+    assert.equal(await page.locator('.bottom-nav').isVisible(),false);
+    const bounds=await all.boundingBox();assert.ok(bounds.y+bounds.height<=await page.evaluate(()=>innerHeight),'Primary download visible without scrolling');
+    await page.locator('#quickListToggle').click();assert.ok(await page.locator('#files').isVisible());
+    await page.locator('#quickListToggle').click();assert.equal(await page.locator('#files').isVisible(),false);
     assert.equal(await page.locator('#files a').first().getAttribute('href'),'download/'+files[0].id);
     const pending=page.waitForEvent('download');
     await all.click();
@@ -58,12 +66,21 @@ const server=http.createServer((req,res)=>{
     assert.equal(bulkRequests,1);
     assert.equal(individualRequests,0);
     visible=files.slice(0,1);
-    await page.locator('#refresh').click();
+    await page.locator('#quickSingleLink').waitFor();
     await all.waitFor({state:'hidden'});
-    assert.equal(await page.locator('#files a').count(),1);
-    visible=files;
-    await page.locator('#refresh').click();
+    assert.equal(await page.locator('#quickSingleLink').getAttribute('href'),'download/'+files[0].id);
+    assert.equal(await page.locator('#files').isVisible(),false);
+    visible=Array.from({length:1000},(_,i)=>({id:'00000000-0000-0000-0000-'+String(i).padStart(12,'0'),name:'file-'+i,size:1}));
     await all.waitFor();
+    await page.getByText("1000 file · 1000 B",{exact:true}).waitFor();
+    assert.match(await all.getAttribute('href'),/^download-all\?batch=[a-f0-9]{64}$/);
+    assert.equal(await page.locator('#files').isVisible(),false);
+    visible=files;
+    await page.goto(origin+'#receive');
+    await page.locator('.tabs').waitFor();
+    await all.waitFor();
+    assert.ok(await page.locator('.tabs').isVisible());
+    assert.ok(await page.locator('#files').isVisible());
     failList=true;
     await page.locator('#refresh').click();
     await all.waitFor({state:'hidden'});
