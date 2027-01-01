@@ -1,0 +1,10 @@
+# MDO Core - Android
+.gradle/
+**/build/
+local.properties
+*.jks
+*.keystore
+*.p12
+*.apk
+*.aab
+.idea/
