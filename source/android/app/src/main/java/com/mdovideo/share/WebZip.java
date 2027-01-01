@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.*;
 import java.util.function.BooleanSupplier;
+import java.util.function.LongConsumer;
 import java.util.zip.*;
 
 /** A bounded-memory, lossless archive streamed to a native browser download. */
@@ -43,6 +44,12 @@ final class WebZip {
     }
 
     static void write(OutputStream destination, List<Item> items, BooleanSupplier active) throws IOException {
+        write(destination, items, active, ignored -> {});
+    }
+
+    /** Progress reports original bytes consumed, not the ZIP framing overhead. */
+    static void write(OutputStream destination, List<Item> items, BooleanSupplier active, LongConsumer progress) throws IOException {
+        long sent = 0;
         Set<String> names = new HashSet<>();
         byte[] buffer = new byte[256 * 1024];
         // DEFLATE level 0 preserves bytes without wasting CPU on already compressed media.
@@ -62,6 +69,8 @@ final class WebZip {
                         if (n <= 0) throw new EOFException("File shortened or unreadable");
                         zip.write(buffer, 0, n);
                         remaining -= n;
+                        sent += n;
+                        progress.accept(sent);
                     }
                     if (input.read() != -1) throw new IOException("File length changed");
                     zip.closeEntry();
