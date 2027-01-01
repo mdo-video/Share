@@ -14,6 +14,24 @@ jobs:
         with: { python-version: "3.11" }
       - run: pip install cryptography psutil
       - run: python -m compileall -q source/windows && python -m unittest discover -s tests -v
+  portal-download-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Verify streamed ZIP and original file contents
+        run: |
+          mkdir -p /tmp/share-zip-classes
+          javac -d /tmp/share-zip-classes source/android/app/src/main/java/com/mdovideo/share/WebZip.java tests/WebZipRegression.java
+          java -cp /tmp/share-zip-classes com.mdovideo.share.WebZipRegression /tmp/share-86.zip
+      - name: iPhone WebKit multi-file download regression
+        run: |
+          npm install --prefix /tmp/share-browser --ignore-scripts --no-audit --no-fund playwright@1.52.0
+          /tmp/share-browser/node_modules/.bin/playwright install --with-deps webkit
+          NODE_PATH=/tmp/share-browser/node_modules node webapp/test_portal_download.cjs /tmp/share-86.zip
   android:
     runs-on: ubuntu-24.04
     needs: protocol-tests
@@ -75,7 +93,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: exe, path: MDOShare/windows/dist/MDOShare.exe }
   release:
-    needs: [protocol-tests, android, windows]
+    needs: [protocol-tests, portal-download-tests, android, windows]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
